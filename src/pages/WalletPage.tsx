@@ -10,7 +10,13 @@ import {
   LogOut, 
   Sparkles,
   Wifi,
-  Battery
+  Battery,
+  Layers,
+  ChevronRight,
+  ChevronLeft,
+  Plus,
+  Flame,
+  CheckCircle2
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { LoyaltyCard, CustomerProfile } from '../types';
@@ -35,31 +41,70 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
   const [activeCardIndex, setActiveCardIndex] = useState(0);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [activeTab, setActiveTab] = useState<'cards' | 'scanner' | 'rewards' | 'profile'>('cards');
+  const [viewMode, setViewMode] = useState<'detail' | 'wallet_list'>('detail');
   
   // Modals state
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isCompletedModalOpen, setIsCompletedModalOpen] = useState(false);
 
-  // Guaranteed fallback card so the UI NEVER looks empty or breaks with undefined
-  const defaultCard: LoyaltyCard = useMemo(() => ({
-    id: "clube-do-burger",
-    programSlug: "clube-do-burger",
-    establishmentName: "Clube do Burger",
-    titularName: user.displayName || "Cliente DVS",
-    primaryColor: "#f59e0b",
-    secondaryColor: "#dc2626",
-    iconType: "burger",
-    currentStamps: 4,
-    totalStampsRequired: 10,
-    rewardName: "1 burger artesanal",
-    rewardDescription: "Complete 10 carimbos e ganhe: 1 burger artesanal.",
-    token: `dvs_usr_${user.uid.slice(0, 8)}_clube-do-burger`,
-    shortCode: "DVS-8492",
-    status: "active",
-    joinedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }), [user.displayName, user.uid]);
+  // Multi-card default collection for rich initial wallet experience
+  const initialWalletCards: LoyaltyCard[] = useMemo(() => [
+    {
+      id: "clube-do-burger",
+      programSlug: "clube-do-burger",
+      establishmentName: "Clube do Burger",
+      titularName: user.displayName || "Cliente DVS",
+      primaryColor: "#f59e0b",
+      secondaryColor: "#dc2626",
+      iconType: "burger",
+      currentStamps: 4,
+      totalStampsRequired: 10,
+      rewardName: "1 burger artesanal",
+      rewardDescription: "Complete 10 carimbos e ganhe: 1 burger artesanal.",
+      token: `dvs_usr_${user.uid.slice(0, 8)}_clube-do-burger`,
+      shortCode: "DVS-8492",
+      status: "active",
+      joinedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    },
+    {
+      id: "mesa-cativa",
+      programSlug: "mesa-cativa",
+      establishmentName: "Mesa Cativa Parrilla",
+      titularName: user.displayName || "Cliente DVS",
+      primaryColor: "#ea580c",
+      secondaryColor: "#991b1b",
+      iconType: "cutlery",
+      currentStamps: 7,
+      totalStampsRequired: 10,
+      rewardName: "1 sobremesa da casa",
+      rewardDescription: "Complete 10 carimbos e ganhe 1 sobremesa especial do chef.",
+      token: `dvs_usr_${user.uid.slice(0, 8)}_mesa-cativa`,
+      shortCode: "DVS-3190",
+      status: "active",
+      joinedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    },
+    {
+      id: "cafe-aroma",
+      programSlug: "cafe-aroma",
+      establishmentName: "Café & Aroma Gourmet",
+      titularName: user.displayName || "Cliente DVS",
+      primaryColor: "#d97706",
+      secondaryColor: "#451a03",
+      iconType: "coffee",
+      currentStamps: 9,
+      totalStampsRequired: 10,
+      rewardName: "1 cappuccino trufado",
+      rewardDescription: "Falta apenas 1 carimbo para retirar seu cappuccino especial!",
+      token: `dvs_usr_${user.uid.slice(0, 8)}_cafe-aroma`,
+      shortCode: "DVS-7721",
+      status: "active",
+      joinedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
+  ], [user.displayName, user.uid]);
 
   // Subscribe to real-time cards in Firestore
   useEffect(() => {
@@ -71,14 +116,11 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
         if (loadedCards.length > 0) {
           setCards(loadedCards);
         } else {
-          // Join default initial card
-          joinLoyaltyProgram(user.uid, user.displayName || 'Cliente DVS', 'clube-do-burger')
-            .then((newCard) => {
-              setCards([newCard]);
-            })
-            .catch(() => {
-              setCards([defaultCard]);
-            });
+          // Pre-populate with sample loyalty cards in Firestore
+          initialWalletCards.forEach((c) => {
+            joinLoyaltyProgram(user.uid, user.displayName || 'Cliente DVS', c.programSlug).catch(() => {});
+          });
+          setCards(initialWalletCards);
         }
       });
 
@@ -87,17 +129,16 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
       });
     } catch (e) {
       console.warn("Using offline fallback cards:", e);
-      setCards([defaultCard]);
+      setCards(initialWalletCards);
     }
 
     return () => {
       unsubscribeCards();
       unsubscribeProfile();
     };
-  }, [user.uid, user.displayName, defaultCard]);
+  }, [user.uid, user.displayName, initialWalletCards]);
 
-  // Active card is ALWAYS defined
-  const activeCard: LoyaltyCard = cards[activeCardIndex] || cards[0] || defaultCard;
+  const activeCard: LoyaltyCard = cards[activeCardIndex] || cards[0] || initialWalletCards[0];
 
   // Check if active card was completed
   useEffect(() => {
@@ -112,6 +153,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
       const newCard = await joinLoyaltyProgram(user.uid, user.displayName || 'Cliente DVS', cleanSlug);
       setIsScannerOpen(false);
       setActiveTab('cards');
+      setViewMode('detail');
     }
   };
 
@@ -128,6 +170,8 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
   const remaining = Math.max(total - current, 0);
   const rewardTitle = activeCard.rewardName || '1 burger artesanal';
   const rewardDesc = activeCard.rewardDescription || `Complete ${total} carimbos e ganhe: ${rewardTitle}.`;
+
+  const totalStampsInWallet = cards.reduce((acc, c) => acc + (c.currentStamps || 0), 0);
 
   return (
     <div className="min-h-screen bg-[#000000] text-zinc-100 flex items-center justify-center sm:py-8 sm:px-4 font-sans selection:bg-amber-500/30 selection:text-amber-300">
@@ -149,49 +193,75 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
           </div>
         </div>
 
-        {/* Top App Header */}
-        <header className="px-6 pt-4 pb-2 flex items-center justify-between z-20 shrink-0">
-          <h1 className="text-[22px] font-black text-white tracking-tight">
-            Seu cartão digital
-          </h1>
+        {/* Top App Header with Wallet View Mode Toggle */}
+        <header className="px-6 pt-3 pb-2 flex items-center justify-between z-20 shrink-0">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-[22px] font-black text-white tracking-tight">
+                {viewMode === 'wallet_list' ? 'Minha Carteira' : 'Seu cartão digital'}
+              </h1>
+              <span className="text-[10px] font-black bg-white/10 text-zinc-300 px-2 py-0.5 rounded-full">
+                {cards.length} {cards.length === 1 ? 'cartão' : 'cartões'}
+              </span>
+            </div>
+          </div>
 
-          {/* "• AO VIVO" Pulsing badge */}
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wide shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            AO VIVO
+          <div className="flex items-center gap-2">
+            {/* Toggle between 3D Detail View and All Cards Wallet Stack */}
+            <button
+              onClick={() => setViewMode(viewMode === 'detail' ? 'wallet_list' : 'detail')}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors"
+            >
+              <Layers className="w-3.5 h-3.5 text-amber-400" />
+              <span>{viewMode === 'detail' ? 'Ver Carteira' : 'Ver Cartão'}</span>
+            </button>
+
+            {/* "• AO VIVO" Pulsing badge */}
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold tracking-wide">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              AO VIVO
+            </div>
           </div>
         </header>
 
         {/* Main Scrollable Content */}
         <main className="flex-1 px-6 pt-1 pb-24 overflow-y-auto space-y-4 no-scrollbar z-10">
-          {activeTab === 'cards' && (
+          {activeTab === 'cards' && viewMode === 'detail' && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
               className="space-y-4"
             >
-              {/* Multiple Cards Selector Pills (if user has > 1 card) */}
+              {/* Card Switcher Carousel Header (if user has > 1 card) */}
               {cards.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                  {cards.map((c, i) => (
+                <div className="flex items-center justify-between text-xs text-zinc-400 font-semibold px-1">
+                  <div className="flex items-center gap-1 text-[11px]">
+                    <span className="text-white font-bold">{activeCardIndex + 1}</span>
+                    <span>de</span>
+                    <span>{cards.length}</span>
+                    <span className="text-zinc-500">• {activeCard.establishmentName}</span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
                     <button
-                      key={c.id || i}
-                      onClick={() => setActiveCardIndex(i)}
-                      className={`px-3 py-1 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
-                        activeCardIndex === i
-                          ? 'bg-[#f59e0b] text-zinc-950 shadow-md'
-                          : 'bg-[#15171a] border border-white/5 text-zinc-400 hover:text-white'
-                      }`}
+                      onClick={() => setActiveCardIndex((prev) => (prev > 0 ? prev - 1 : cards.length - 1))}
+                      className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-300"
                     >
-                      {c.establishmentName}
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
-                  ))}
+                    <button
+                      onClick={() => setActiveCardIndex((prev) => (prev < cards.length - 1 ? prev + 1 : 0))}
+                      className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-300"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               )}
 
               {/* The Real 3D Interactive Loyalty Card (Screenshot 1) */}
-              <div className="w-full pt-1">
+              <div className="w-full pt-0.5">
                 <LoyaltyCardView 
                   card={activeCard} 
                   onClick={() => setIsQrOpen(true)}
@@ -256,6 +326,99 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
             </motion.div>
           )}
 
+          {/* ALL CARDS WALLET VIEW (Apple Wallet Style Stack) */}
+          {activeTab === 'cards' && viewMode === 'wallet_list' && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-3.5"
+            >
+              <div className="flex items-center justify-between text-xs text-zinc-400 pb-1">
+                <span>Toque em qualquer cartão para usá-lo:</span>
+                <span className="font-bold text-amber-400">{cards.length} cadastrados</span>
+              </div>
+
+              {/* List of enrolled loyalty cards */}
+              {cards.map((c, index) => {
+                const cTotal = Math.max(c.totalStampsRequired || 10, 1);
+                const cCurrent = Math.min(c.currentStamps ?? 0, cTotal);
+                const cPct = Math.round((cCurrent / cTotal) * 100);
+                const isSelected = activeCardIndex === index;
+
+                return (
+                  <motion.div
+                    key={c.id || index}
+                    whileHover={{ scale: 1.015 }}
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => {
+                      setActiveCardIndex(index);
+                      setViewMode('detail');
+                    }}
+                    className={`p-4 rounded-3xl border cursor-pointer transition-all relative overflow-hidden shadow-lg ${
+                      isSelected
+                        ? 'bg-[#181b20] border-amber-500/50 ring-1 ring-amber-500/30'
+                        : 'bg-[#111316] border-white/[0.07] hover:border-white/20'
+                    }`}
+                  >
+                    {/* Subtle color highlight accent */}
+                    <div 
+                      className="absolute -top-10 -right-10 w-32 h-32 rounded-full opacity-20 pointer-events-none"
+                      style={{ background: c.primaryColor || '#f59e0b', filter: 'blur(20px)' }}
+                    />
+
+                    <div className="flex items-center gap-3.5 relative z-10">
+                      {/* Business Avatar */}
+                      <div 
+                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-zinc-950 font-black text-lg shadow-md shrink-0"
+                        style={{ background: c.primaryColor || '#f59e0b' }}
+                      >
+                        {c.establishmentName ? c.establishmentName.charAt(0).toUpperCase() : 'M'}
+                      </div>
+
+                      {/* Info */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-sm font-black text-white truncate">
+                            {c.establishmentName}
+                          </h4>
+                          <span className="text-xs font-black text-amber-400">
+                            {cCurrent}/{cTotal}
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                          Prêmio: <strong className="text-zinc-200">{c.rewardName}</strong>
+                        </p>
+
+                        {/* Mini progress bar */}
+                        <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden mt-2">
+                          <div 
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ 
+                              width: `${cPct}%`,
+                              background: c.primaryColor || '#f59e0b' 
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <ChevronRight className="w-5 h-5 text-zinc-500 shrink-0" />
+                    </div>
+                  </motion.div>
+                );
+              })}
+
+              {/* Add New Card Button in Wallet */}
+              <button
+                onClick={() => setIsScannerOpen(true)}
+                className="w-full py-4 rounded-3xl bg-[#14161a] hover:bg-[#1a1d22] border border-dashed border-white/20 text-zinc-300 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.98]"
+              >
+                <Plus className="w-4 h-4 text-amber-400" />
+                Adicionar Outro Restaurante na Carteira
+              </button>
+            </motion.div>
+          )}
+
           {/* Tab 2: Escanear Restaurante */}
           {activeTab === 'scanner' && (
             <motion.div 
@@ -292,17 +455,22 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
                     <Trophy className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-base font-black text-white">Nível: {profile?.level || 'Explorador'}</h4>
-                    <p className="text-xs text-zinc-400 mt-0.5">Total de carimbos acumulados: <span className="text-[#f59e0b] font-bold">{current}</span></p>
+                    <h4 className="text-base font-black text-white">Nível: {profile?.level || 'Explorador VIP'}</h4>
+                    <p className="text-xs text-zinc-400 mt-0.5">Total de carimbos acumulados na carteira: <span className="text-[#f59e0b] font-bold">{totalStampsInWallet}</span></p>
                   </div>
                 </div>
               </div>
 
               <div className="bg-[#121417] border border-white/[0.07] rounded-3xl p-5">
-                <h4 className="text-sm font-black text-white mb-2">Recompensas Desbloqueadas</h4>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  Complete 10 carimbos no Clube do Burger para retirar seu primeiro burger artesanal gratuito!
-                </p>
+                <h4 className="text-sm font-black text-white mb-2">Recompensas na Carteira</h4>
+                <div className="space-y-2 text-xs text-zinc-300">
+                  {cards.map((c, i) => (
+                    <div key={i} className="flex items-center justify-between p-2 rounded-xl bg-black/30 border border-white/5">
+                      <span>{c.establishmentName}</span>
+                      <span className="font-bold text-amber-400">{c.currentStamps}/{c.totalStampsRequired} carimbos</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </motion.div>
           )}
@@ -330,7 +498,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
                     {user.email}
                   </p>
                   <span className="inline-block mt-1 text-[10px] font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
-                    DVS Wallet Ativa
+                    {cards.length} cartões ativos
                   </span>
                 </div>
               </div>
@@ -349,13 +517,29 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
         {/* Bottom Floating Navigation Bar */}
         <nav className="absolute bottom-0 left-0 right-0 z-40 bg-[#0c0e11]/95 backdrop-blur-xl border-t border-white/[0.07] px-6 py-3 flex items-center justify-between">
           <button
-            onClick={() => setActiveTab('cards')}
+            onClick={() => {
+              setActiveTab('cards');
+              setViewMode('detail');
+            }}
             className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-all ${
-              activeTab === 'cards' ? 'text-[#f59e0b] scale-105' : 'text-zinc-500 hover:text-zinc-300'
+              activeTab === 'cards' && viewMode === 'detail' ? 'text-[#f59e0b] scale-105' : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
             <CreditCard className="w-5 h-5" />
-            <span>Cartões</span>
+            <span>Cartão</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveTab('cards');
+              setViewMode('wallet_list');
+            }}
+            className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-all ${
+              activeTab === 'cards' && viewMode === 'wallet_list' ? 'text-[#f59e0b] scale-105' : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <Layers className="w-5 h-5" />
+            <span>Carteira</span>
           </button>
 
           <button
