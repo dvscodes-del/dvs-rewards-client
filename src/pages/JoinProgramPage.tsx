@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, ArrowRight, ShieldCheck, Check } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { joinLoyaltyProgram } from '../services/walletService';
+import { joinLoyaltyProgram, fetchPublicProgramData } from '../services/walletService';
 
 interface JoinProgramPageProps {
   slug: string;
@@ -18,6 +18,32 @@ export const JoinProgramPage: React.FC<JoinProgramPageProps> = ({
   onRequireAuth
 }) => {
   const [loading, setLoading] = useState(false);
+  const [programDetails, setProgramDetails] = useState<{
+    establishmentName: string;
+    rewardName: string;
+    rewardDescription: string;
+    totalStampsRequired: number;
+    logoUrl?: string | null;
+  }>({
+    establishmentName: "Clube do Burger",
+    rewardName: "1 burger artesanal",
+    rewardDescription: "Complete 10 carimbos e ganhe: 1 burger artesanal.",
+    totalStampsRequired: 10,
+  });
+
+  useEffect(() => {
+    fetchPublicProgramData(slug).then((data) => {
+      if (data) {
+        setProgramDetails({
+          establishmentName: data.establishmentName,
+          rewardName: data.rewardName,
+          rewardDescription: data.rewardDescription,
+          totalStampsRequired: data.totalStampsRequired,
+          logoUrl: data.logoUrl
+        });
+      }
+    });
+  }, [slug]);
 
   const handleCreateCard = async () => {
     if (!user) {
@@ -34,6 +60,8 @@ export const JoinProgramPage: React.FC<JoinProgramPageProps> = ({
       setLoading(false);
     }
   };
+
+  const initial = programDetails.establishmentName ? programDetails.establishmentName.charAt(0).toUpperCase() : 'M';
 
   return (
     <div className="min-h-screen bg-[#080a09] text-zinc-100 flex flex-col justify-between max-w-md mx-auto p-5 pb-8 relative">
@@ -57,25 +85,29 @@ export const JoinProgramPage: React.FC<JoinProgramPageProps> = ({
         >
           {/* Establishment Avatar */}
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-full bg-amber-500 flex items-center justify-center text-zinc-950 font-black text-xl shadow-md">
-              M
+            <div className="w-12 h-12 rounded-full bg-amber-500 flex items-center justify-center text-zinc-950 font-black text-xl shadow-md overflow-hidden">
+              {programDetails.logoUrl ? (
+                <img src={programDetails.logoUrl} alt={programDetails.establishmentName} className="w-full h-full object-cover" />
+              ) : (
+                initial
+              )}
             </div>
             <div>
               <p className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
                 MEU ESTABELECIMENTO
               </p>
               <h2 className="text-xl font-black text-white tracking-tight">
-                Clube do Burger
+                {programDetails.establishmentName}
               </h2>
             </div>
           </div>
 
           <h3 className="text-2xl font-black text-white tracking-tight leading-tight mb-3">
-            Ganhe 1 burger artesanal grátis!
+            Ganhe {programDetails.rewardName} grátis!
           </h3>
 
           <p className="text-xs text-zinc-300 leading-relaxed font-medium">
-            Complete 10 carimbos e ganhe: 1 burger artesanal.
+            Complete {programDetails.totalStampsRequired} carimbos e ganhe: {programDetails.rewardName}.
           </p>
         </div>
 
@@ -96,7 +128,7 @@ export const JoinProgramPage: React.FC<JoinProgramPageProps> = ({
             </li>
             <li className="flex items-start gap-2.5">
               <span className="font-bold text-zinc-400">3.</span>
-              <span>Complete 10 carimbos e resgate seu prêmio!</span>
+              <span>Complete {programDetails.totalStampsRequired} carimbos e resgate seu prêmio!</span>
             </li>
           </ol>
         </div>

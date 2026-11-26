@@ -109,6 +109,38 @@ const generateShortCode = (): string => {
   return `DVS-${digits}`;
 };
 
+// Fetch public program details
+export const fetchPublicProgramData = async (slug: string) => {
+  try {
+    const res = await fetch("https://adapjxyrfjyudgixbzpd.supabase.co/rest/v1/rpc/get_public_program", {
+      method: "POST",
+      headers: {
+        "apikey": "sb_publishable_AISLmaiu0due71d9ou4zNA_nIRmKRwH",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ _slug: slug })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && typeof data === "object") {
+        return {
+          establishmentName: data.business_name || data.name || "Estabelecimento",
+          rewardName: data.reward_name || "1 burger artesanal",
+          rewardDescription: data.reward_description || `Complete ${data.stamps_required || 10} carimbos e ganhe seu prêmio!`,
+          totalStampsRequired: Number(data.stamps_required) || 10,
+          primaryColor: data.design?.primary || "#E59400",
+          secondaryColor: data.design?.background || "#D62828",
+          iconType: data.design?.iconType || "burger",
+          logoUrl: data.logo_url || null
+        };
+      }
+    }
+  } catch (e) {
+    console.info("Using fallback program metadata for", slug);
+  }
+  return null;
+};
+
 // Add or join a restaurant program
 export const joinLoyaltyProgram = async (
   uid: string,
@@ -123,8 +155,9 @@ export const joinLoyaltyProgram = async (
     return { id: existing.id, ...existing.data() } as LoyaltyCard;
   }
 
-  // Fetch program details from merchant API or fallback
-  let programInfo: Partial<LoyaltyCard> = {
+  // Fetch program details from Supabase or fallback
+  const fetched = await fetchPublicProgramData(programSlug);
+  const programInfo: Partial<LoyaltyCard> = fetched || {
     establishmentName: "Clube do Burger",
     rewardName: "1 burger artesanal",
     rewardDescription: "Complete 10 carimbos e ganhe 1 burger artesanal.",
@@ -133,27 +166,6 @@ export const joinLoyaltyProgram = async (
     secondaryColor: "#D62828",
     iconType: "burger"
   };
-
-  try {
-    const res = await fetch(`${MERCHANT_API_URL}/api/program/${programSlug}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.program) {
-        programInfo = {
-          establishmentName: data.program.businessName || data.program.name || "Estabelecimento",
-          rewardName: data.program.rewardTitle || "Recompensa Especial",
-          rewardDescription: data.program.rewardDescription || "",
-          totalStampsRequired: data.program.stampsRequired || 10,
-          primaryColor: data.program.primaryColor || "#E59400",
-          secondaryColor: data.program.secondaryColor || "#D62828",
-          iconType: data.program.iconType || "burger",
-          logoUrl: data.program.logoUrl
-        };
-      }
-    }
-  } catch (e) {
-    console.info("Using default program metadata for", programSlug);
-  }
 
   const token = `dvs_usr_${uid.substring(0, 8)}_${programSlug}_${Date.now()}`;
   const shortCode = generateShortCode();
