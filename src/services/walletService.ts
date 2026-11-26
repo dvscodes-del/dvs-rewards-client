@@ -2,6 +2,7 @@ import {
   signInWithPopup, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
+  signInAnonymously,
   signOut, 
   updateProfile,
   onAuthStateChanged,
@@ -33,6 +34,15 @@ export const loginWithGoogle = async (): Promise<User> => {
 export const loginWithEmail = async (email: string, pass: string): Promise<User> => {
   const result = await signInWithEmailAndPassword(auth, email, pass);
   await syncUserProfile(result.user);
+  return result.user;
+};
+
+export const loginAsGuest = async (): Promise<User> => {
+  const result = await signInAnonymously(auth);
+  await syncUserProfile({
+    ...result.user,
+    displayName: "Cliente Visitante"
+  });
   return result.user;
 };
 

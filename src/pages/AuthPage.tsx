@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { loginWithGoogle, loginWithEmail, registerWithEmail } from '../services/walletService';
-import { Sparkles, ArrowRight, ShieldCheck, Mail, Lock, User, AlertCircle } from 'lucide-react';
+import { loginWithGoogle, loginWithEmail, registerWithEmail, loginAsGuest } from '../services/walletService';
+import { Sparkles, ArrowRight, ShieldCheck, Mail, Lock, User, AlertCircle, UserCheck } from 'lucide-react';
 
 interface AuthPageProps {
   onSuccess: () => void;
@@ -23,7 +23,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
       onSuccess();
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'Falha ao autenticar com o Google.');
+      if (err.code === 'auth/unauthorized-domain') {
+        setError('Domínio não autorizado no Firebase. Adicione "localhost" ou o seu IP em Authentication > Settings > Authorized domains no Firebase Console, ou use "Entrar como Convidado" abaixo.');
+      } else {
+        setError(err.message || 'Falha ao autenticar com o Google.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuestLogin = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      await loginAsGuest();
+      onSuccess();
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Falha ao entrar como convidado.');
     } finally {
       setLoading(false);
     }
@@ -81,6 +99,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
           </svg>
           Continuar com Google
+        </button>
+
+        {/* 1-Click Guest Test Login Button */}
+        <button
+          onClick={handleGuestLogin}
+          disabled={loading}
+          className="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-bold text-xs text-amber-400 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        >
+          <UserCheck className="w-4 h-4" />
+          Entrar como Visitante (1 clique sem senha)
         </button>
 
         <div className="flex items-center gap-3 text-xs text-zinc-500 my-4">
