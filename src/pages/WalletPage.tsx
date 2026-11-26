@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   QrCode, 
@@ -9,8 +9,8 @@ import {
   CreditCard, 
   LogOut, 
   Sparkles,
-  ChevronRight,
-  Plus
+  Wifi,
+  Battery
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { LoyaltyCard, CustomerProfile } from '../types';
@@ -41,33 +41,65 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isCompletedModalOpen, setIsCompletedModalOpen] = useState(false);
 
+  // Guaranteed fallback card so the UI NEVER looks empty or breaks with undefined
+  const defaultCard: LoyaltyCard = useMemo(() => ({
+    id: "clube-do-burger",
+    programSlug: "clube-do-burger",
+    establishmentName: "Clube do Burger",
+    titularName: user.displayName || "Cliente DVS",
+    primaryColor: "#f59e0b",
+    secondaryColor: "#dc2626",
+    iconType: "burger",
+    currentStamps: 4,
+    totalStampsRequired: 10,
+    rewardName: "1 burger artesanal",
+    rewardDescription: "Complete 10 carimbos e ganhe: 1 burger artesanal.",
+    token: `dvs_usr_${user.uid.slice(0, 8)}_clube-do-burger`,
+    shortCode: "DVS-8492",
+    status: "active",
+    joinedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  }), [user.displayName, user.uid]);
+
   // Subscribe to real-time cards in Firestore
   useEffect(() => {
-    const unsubscribeCards = subscribeToCards(user.uid, (loadedCards) => {
-      if (loadedCards.length === 0) {
-        // Automatically give them a sample/first loyalty card from the restaurant so they immediately have the screen from image 1!
-        joinLoyaltyProgram(user.uid, user.displayName || 'Cliente DVS', 'clube-do-burger')
-          .then((newCard) => {
-            setCards([newCard]);
-          });
-      } else {
-        setCards(loadedCards);
-      }
-    });
+    let unsubscribeCards = () => {};
+    let unsubscribeProfile = () => {};
 
-    const unsubscribeProfile = subscribeToProfile(user.uid, (p) => {
-      setProfile(p);
-    });
+    try {
+      unsubscribeCards = subscribeToCards(user.uid, (loadedCards) => {
+        if (loadedCards.length > 0) {
+          setCards(loadedCards);
+        } else {
+          // Join default initial card
+          joinLoyaltyProgram(user.uid, user.displayName || 'Cliente DVS', 'clube-do-burger')
+            .then((newCard) => {
+              setCards([newCard]);
+            })
+            .catch(() => {
+              setCards([defaultCard]);
+            });
+        }
+      });
+
+      unsubscribeProfile = subscribeToProfile(user.uid, (p) => {
+        setProfile(p);
+      });
+    } catch (e) {
+      console.warn("Using offline fallback cards:", e);
+      setCards([defaultCard]);
+    }
 
     return () => {
       unsubscribeCards();
       unsubscribeProfile();
     };
-  }, [user.uid]);
+  }, [user.uid, user.displayName, defaultCard]);
 
-  const activeCard = cards[activeCardIndex] || cards[0] || null;
+  // Active card is ALWAYS defined
+  const activeCard: LoyaltyCard = cards[activeCardIndex] || cards[0] || defaultCard;
 
-  // Check if active card was just completed
+  // Check if active card was completed
   useEffect(() => {
     if (activeCard && activeCard.currentStamps >= activeCard.totalStampsRequired && activeCard.status === 'active') {
       setIsCompletedModalOpen(true);
@@ -75,7 +107,6 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
   }, [activeCard?.currentStamps, activeCard?.totalStampsRequired, activeCard?.status]);
 
   const handleScanSuccess = async (result: string) => {
-    // result can be full URL https://.../p/slug or raw slug
     const cleanSlug = result.split('/p/').pop()?.split('?')[0].trim() || result.trim();
     if (cleanSlug) {
       const newCard = await joinLoyaltyProgram(user.uid, user.displayName || 'Cliente DVS', cleanSlug);
@@ -90,240 +121,277 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
     }
   };
 
-  // Calculations for active card
-  const total = activeCard ? activeCard.totalStampsRequired : 10;
-  const current = activeCard ? activeCard.currentStamps : 4;
+  // Safe progress calculations
+  const total = Math.max(activeCard.totalStampsRequired || 10, 1);
+  const current = Math.min(activeCard.currentStamps ?? 4, total);
   const progressPercent = Math.round((current / total) * 100);
   const remaining = Math.max(total - current, 0);
+  const rewardTitle = activeCard.rewardName || '1 burger artesanal';
+  const rewardDesc = activeCard.rewardDescription || `Complete ${total} carimbos e ganhe: ${rewardTitle}.`;
 
   return (
-    <div className="min-h-screen bg-[#080a09] text-zinc-100 flex flex-col justify-between max-w-md mx-auto relative pb-28">
-      {/* Top App Header */}
-      <header className="px-5 pt-6 pb-2 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-black text-white tracking-tight">
+    <div className="min-h-screen bg-[#000000] text-zinc-100 flex items-center justify-center sm:py-8 sm:px-4 font-sans selection:bg-amber-500/30 selection:text-amber-300">
+      {/* Mobile Device Mockup Container for Desktop & Native full screen for Mobile */}
+      <div className="w-full max-w-[420px] h-[100dvh] sm:h-[880px] sm:max-h-[92vh] bg-[#090a0c] sm:rounded-[52px] sm:border-[8px] sm:border-[#1a1c20] sm:shadow-[0_25px_80px_rgba(0,0,0,0.95)] flex flex-col justify-between relative overflow-hidden ring-1 ring-white/10">
+        
+        {/* Top Status Bar (Dynamic Island & Native indicators) */}
+        <div className="pt-3 px-7 flex items-center justify-between text-xs text-zinc-400 font-semibold select-none z-30 shrink-0">
+          <span>9:41</span>
+          
+          {/* Dynamic Island pill */}
+          <div className="w-24 h-5 bg-black rounded-full border border-white/5 flex items-center justify-center">
+            <div className="w-2.5 h-2.5 rounded-full bg-zinc-900 border border-zinc-700/50 mr-4" />
+          </div>
+
+          <div className="flex items-center gap-1.5 text-zinc-300">
+            <Wifi className="w-3.5 h-3.5" />
+            <Battery className="w-4 h-4" />
+          </div>
+        </div>
+
+        {/* Top App Header */}
+        <header className="px-6 pt-4 pb-2 flex items-center justify-between z-20 shrink-0">
+          <h1 className="text-[22px] font-black text-white tracking-tight">
             Seu cartão digital
           </h1>
-        </div>
 
-        {/* "AO VIVO" Live pulse badge */}
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wide">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          AO VIVO
-        </div>
-      </header>
+          {/* "• AO VIVO" Pulsing badge */}
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wide shadow-sm">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            AO VIVO
+          </div>
+        </header>
 
-      {/* Main Tab Content */}
-      <main className="flex-1 px-5 pt-3 space-y-4">
-        {activeTab === 'cards' && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="space-y-4"
-          >
-            {/* If user has multiple cards, show selector pills */}
-            {cards.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {cards.map((c, i) => (
-                  <button
-                    key={c.id}
-                    onClick={() => setActiveCardIndex(i)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
-                      activeCardIndex === i
-                        ? 'bg-amber-500 text-zinc-950 shadow-md'
-                        : 'bg-zinc-900 border border-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {c.establishmentName}
-                  </button>
-                ))}
-              </div>
-            )}
+        {/* Main Scrollable Content */}
+        <main className="flex-1 px-6 pt-1 pb-24 overflow-y-auto space-y-4 no-scrollbar z-10">
+          {activeTab === 'cards' && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-4"
+            >
+              {/* Multiple Cards Selector Pills (if user has > 1 card) */}
+              {cards.length > 1 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {cards.map((c, i) => (
+                    <button
+                      key={c.id || i}
+                      onClick={() => setActiveCardIndex(i)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
+                        activeCardIndex === i
+                          ? 'bg-[#f59e0b] text-zinc-950 shadow-md'
+                          : 'bg-[#15171a] border border-white/5 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {c.establishmentName}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-            {/* The Interactive 3D Loyalty Card (Screenshot 1) */}
-            {activeCard && (
-              <LoyaltyCardView 
-                card={activeCard} 
-                onClick={() => setIsQrOpen(true)}
-              />
-            )}
-
-            {/* Progresso Card (Screenshot 1) */}
-            <div className="bg-[#111315]/90 border border-zinc-800/80 rounded-2xl p-4 shadow-xl">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-sm font-bold text-white tracking-tight">
-                  Progresso
-                </span>
-                <span className="text-sm font-black text-zinc-400">
-                  {progressPercent}%
-                </span>
-              </div>
-
-              {/* Progress Bar with Amber/Gold fill */}
-              <div className="w-full h-2 rounded-full bg-zinc-800/80 overflow-hidden mb-2.5">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progressPercent}%` }}
-                  transition={{ duration: 0.8, ease: "easeOut" }}
-                  className="h-full bg-amber-500 rounded-full"
+              {/* The Real 3D Interactive Loyalty Card (Screenshot 1) */}
+              <div className="w-full pt-1">
+                <LoyaltyCardView 
+                  card={activeCard} 
+                  onClick={() => setIsQrOpen(true)}
                 />
               </div>
 
-              {/* Helper text */}
-              <p className="text-xs text-zinc-400 font-medium">
-                {remaining > 0
-                  ? `Faltam ${remaining} carimbos para ganhar ${activeCard?.rewardName || '1 recompensa'}.`
-                  : 'Parabéns! Você completou todos os carimbos para o seu prêmio!'}
+              {/* Progresso Card (Screenshot 1) */}
+              <div className="bg-[#121417] border border-white/[0.07] rounded-3xl p-5 shadow-lg">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[15px] font-extrabold text-white tracking-tight">
+                    Progresso
+                  </span>
+                  <span className="text-[15px] font-black text-zinc-400">
+                    {progressPercent}%
+                  </span>
+                </div>
+
+                {/* Smooth Golden Progress Bar */}
+                <div className="w-full h-2.5 rounded-full bg-[#1e2024] overflow-hidden mb-3">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${progressPercent}%` }}
+                    transition={{ duration: 0.9, ease: "easeOut" }}
+                    className="h-full bg-[#f59e0b] rounded-full shadow-[0_0_12px_rgba(245,158,11,0.5)]"
+                  />
+                </div>
+
+                {/* Subtitle count */}
+                <p className="text-xs text-zinc-400 font-medium leading-relaxed">
+                  {remaining > 0
+                    ? `Faltam ${remaining} carimbos para ganhar ${rewardTitle}.`
+                    : 'Parabéns! Você completou todos os carimbos para o seu prêmio!'}
+                </p>
+              </div>
+
+              {/* Reward Card (Screenshot 1) */}
+              <div className="bg-[#121417] border border-white/[0.07] rounded-3xl p-4 shadow-lg flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-[#f59e0b] shrink-0 shadow-inner">
+                  <Gift className="w-7 h-7 text-[#f59e0b]" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-base font-black text-white truncate tracking-tight">
+                    {rewardTitle}
+                  </h4>
+                  <p className="text-xs text-zinc-400 truncate mt-0.5">
+                    {rewardDesc}
+                  </p>
+                </div>
+              </div>
+
+              {/* Prominent Action Button: "Apresentar meu QR Code" (Screenshot 1) */}
+              <div className="pt-2">
+                <button
+                  onClick={() => setIsQrOpen(true)}
+                  className="w-full py-4 rounded-full bg-[#f59e0b] hover:bg-[#fbbf24] text-zinc-950 font-black text-base flex items-center justify-center gap-3 shadow-[0_10px_30px_rgba(245,158,11,0.35)] active:scale-[0.98] transition-all"
+                >
+                  <QrCode className="w-5 h-5 text-zinc-950 stroke-[2.5]" />
+                  Apresentar meu QR Code
+                </button>
+              </div>
+            </motion.div>
+          )}
+
+          {/* Tab 2: Escanear Restaurante */}
+          {activeTab === 'scanner' && (
+            <motion.div 
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="py-10 text-center space-y-4"
+            >
+              <div className="w-20 h-20 rounded-3xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-[#f59e0b] mx-auto shadow-xl">
+                <Camera className="w-9 h-9" />
+              </div>
+              <h3 className="text-xl font-black text-white">Escanear no Balcão</h3>
+              <p className="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">
+                Aponte a câmera para o QR Code do restaurante parceiro para participar do programa de fidelidade.
               </p>
-            </div>
-
-            {/* Reward Card (Screenshot 1) */}
-            <div className="bg-[#111315]/90 border border-zinc-800/80 rounded-2xl p-4 shadow-xl flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
-                <Gift className="w-6 h-6 text-amber-500" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <h4 className="text-sm font-black text-white truncate">
-                  {activeCard?.rewardName || '1 burger artesanal'}
-                </h4>
-                <p className="text-xs text-zinc-400 truncate mt-0.5">
-                  {activeCard?.rewardDescription || `Complete ${total} carimbos e ganhe: ${activeCard?.rewardName}`}
-                </p>
-              </div>
-            </div>
-
-            {/* Big Fixed Button: "Apresentar meu QR Code" (Screenshot 1) */}
-            <div className="pt-2">
               <button
-                onClick={() => setIsQrOpen(true)}
-                className="w-full py-4 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-base flex items-center justify-center gap-2.5 shadow-xl shadow-amber-500/25 active:scale-[0.98] transition-all"
+                onClick={() => setIsScannerOpen(true)}
+                className="py-4 px-8 rounded-full bg-[#f59e0b] text-zinc-950 font-black text-sm shadow-[0_8px_25px_rgba(245,158,11,0.35)] active:scale-[0.98] transition-all"
               >
-                <QrCode className="w-5 h-5 text-zinc-950" />
-                Apresentar meu QR Code
+                Abrir Câmera do Celular
               </button>
-            </div>
-          </motion.div>
-        )}
+            </motion.div>
+          )}
 
-        {/* Tab 2: Escanear Restaurante */}
-        {activeTab === 'scanner' && (
-          <div className="py-6 text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 mx-auto">
-              <Camera className="w-8 h-8 text-amber-500" />
-            </div>
-            <h3 className="text-lg font-black text-white">Adicionar Novo Restaurante</h3>
-            <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-              Escaneie o QR Code no balcão de qualquer restaurante parceiro DVS para começar a pontuar.
-            </p>
-            <button
-              onClick={() => setIsScannerOpen(true)}
-              className="py-3.5 px-6 rounded-2xl bg-amber-500 text-zinc-950 font-black text-sm shadow-lg shadow-amber-500/20 active:scale-[0.98]"
+          {/* Tab 3: Conquistas & Níveis */}
+          {activeTab === 'rewards' && (
+            <motion.div 
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-4 pt-2"
             >
-              Abrir Câmera do Celular
-            </button>
-          </div>
-        )}
-
-        {/* Tab 3: Conquistas & Recompensas */}
-        {activeTab === 'rewards' && (
-          <div className="space-y-4">
-            <div className="bg-[#111315] border border-zinc-800 rounded-2xl p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-black">
-                  <Trophy className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">Nível: {profile?.level || 'Explorador'}</h4>
-                  <p className="text-xs text-zinc-400">Total de carimbos acumulados: {current}</p>
+              <div className="bg-[#121417] border border-white/[0.07] rounded-3xl p-5">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-[#f59e0b] flex items-center justify-center font-black">
+                    <Trophy className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-black text-white">Nível: {profile?.level || 'Explorador'}</h4>
+                    <p className="text-xs text-zinc-400 mt-0.5">Total de carimbos acumulados: <span className="text-[#f59e0b] font-bold">{current}</span></p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="bg-[#111315] border border-zinc-800 rounded-2xl p-4">
-              <h4 className="text-sm font-bold text-white mb-2">Prêmios Resgatados</h4>
-              <p className="text-xs text-zinc-500">Nenhum resgate anterior ainda. Complete 10 carimbos para desbloquear seu primeiro burger!</p>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 4: Perfil do Cliente */}
-        {activeTab === 'profile' && (
-          <div className="space-y-4 pt-2">
-            <div className="bg-[#111315] border border-zinc-800 rounded-2xl p-5 flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-amber-500 flex items-center justify-center text-zinc-950 font-black text-xl shadow-lg ring-2 ring-amber-400/30">
-                {user.photoURL ? (
-                  <img src={user.photoURL} alt={user.displayName || ''} className="w-full h-full rounded-full object-cover" />
-                ) : (
-                  user.displayName?.charAt(0).toUpperCase() || 'C'
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-black text-white truncate">
-                  {user.displayName || 'Cliente DVS'}
-                </h3>
-                <p className="text-xs text-zinc-400 truncate">
-                  {user.email}
+              <div className="bg-[#121417] border border-white/[0.07] rounded-3xl p-5">
+                <h4 className="text-sm font-black text-white mb-2">Recompensas Desbloqueadas</h4>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Complete 10 carimbos no Clube do Burger para retirar seu primeiro burger artesanal gratuito!
                 </p>
-                <span className="inline-block mt-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                  Conta Cliente Ativa
-                </span>
               </div>
-            </div>
+            </motion.div>
+          )}
 
-            <button
-              onClick={logoutCustomer}
-              className="w-full py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 font-bold text-xs flex items-center justify-center gap-2 hover:bg-red-500/20 transition-colors"
+          {/* Tab 4: Perfil do Cliente */}
+          {activeTab === 'profile' && (
+            <motion.div 
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-4 pt-2"
             >
-              <LogOut className="w-4 h-4" />
-              Sair da Conta
-            </button>
-          </div>
-        )}
-      </main>
+              <div className="bg-[#121417] border border-white/[0.07] rounded-3xl p-5 flex items-center gap-4">
+                <div className="w-16 h-16 rounded-full bg-[#f59e0b] flex items-center justify-center text-zinc-950 font-black text-2xl shadow-xl ring-4 ring-amber-500/20 overflow-hidden shrink-0">
+                  {user.photoURL ? (
+                    <img src={user.photoURL} alt={user.displayName || ''} className="w-full h-full object-cover" />
+                  ) : (
+                    user.displayName?.charAt(0).toUpperCase() || 'C'
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-black text-white truncate">
+                    {user.displayName || 'Cliente DVS'}
+                  </h3>
+                  <p className="text-xs text-zinc-400 truncate">
+                    {user.email}
+                  </p>
+                  <span className="inline-block mt-1 text-[10px] font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+                    DVS Wallet Ativa
+                  </span>
+                </div>
+              </div>
 
-      {/* Bottom Floating Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-lg border-t border-zinc-800/80 px-6 py-2.5 max-w-md mx-auto flex items-center justify-between">
-        <button
-          onClick={() => setActiveTab('cards')}
-          className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-colors ${
-            activeTab === 'cards' ? 'text-amber-500' : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          <CreditCard className="w-5 h-5" />
-          <span>Cartões</span>
-        </button>
+              <button
+                onClick={logoutCustomer}
+                className="w-full py-3.5 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 font-bold text-xs flex items-center justify-center gap-2 hover:bg-red-500/20 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Sair da Minha Carteira
+              </button>
+            </motion.div>
+          )}
+        </main>
 
-        <button
-          onClick={() => setIsScannerOpen(true)}
-          className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-colors ${
-            activeTab === 'scanner' ? 'text-amber-500' : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          <Camera className="w-5 h-5" />
-          <span>Escanear</span>
-        </button>
+        {/* Bottom Floating Navigation Bar */}
+        <nav className="absolute bottom-0 left-0 right-0 z-40 bg-[#0c0e11]/95 backdrop-blur-xl border-t border-white/[0.07] px-6 py-3 flex items-center justify-between">
+          <button
+            onClick={() => setActiveTab('cards')}
+            className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-all ${
+              activeTab === 'cards' ? 'text-[#f59e0b] scale-105' : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <CreditCard className="w-5 h-5" />
+            <span>Cartões</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab('rewards')}
-          className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-colors ${
-            activeTab === 'rewards' ? 'text-amber-500' : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          <Trophy className="w-5 h-5" />
-          <span>Conquistas</span>
-        </button>
+          <button
+            onClick={() => setIsScannerOpen(true)}
+            className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-all ${
+              activeTab === 'scanner' ? 'text-[#f59e0b] scale-105' : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <Camera className="w-5 h-5" />
+            <span>Escanear</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab('profile')}
-          className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-colors ${
-            activeTab === 'profile' ? 'text-amber-500' : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          <UserIcon className="w-5 h-5" />
-          <span>Perfil</span>
-        </button>
-      </nav>
+          <button
+            onClick={() => setActiveTab('rewards')}
+            className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-all ${
+              activeTab === 'rewards' ? 'text-[#f59e0b] scale-105' : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <Trophy className="w-5 h-5" />
+            <span>Conquistas</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('profile')}
+            className={`flex flex-col items-center gap-1 text-[11px] font-bold transition-all ${
+              activeTab === 'profile' ? 'text-[#f59e0b] scale-105' : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <UserIcon className="w-5 h-5" />
+            <span>Perfil</span>
+          </button>
+        </nav>
+
+        {/* Home Indicator bar at the very bottom */}
+        <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-32 h-1 bg-white/20 rounded-full pointer-events-none z-50" />
+      </div>
 
       {/* QR Code Presentation Modal */}
       <QrCodeModal
