@@ -1,12 +1,28 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, UtensilsCrossed } from 'lucide-react';
 import { BbqLogo } from './BbqLogo';
 
 interface ClientLandingViewProps {
+  establishmentName?: string;
+  categoryName?: string;
+  rewardName?: string;
+  rewardDescription?: string;
+  totalStampsRequired?: number;
+  logoUrl?: string | null;
   onJoin: () => void;
 }
 
-export const ClientLandingView: React.FC<ClientLandingViewProps> = ({ onJoin }) => {
+export const ClientLandingView: React.FC<ClientLandingViewProps> = ({ 
+  establishmentName = "Clube do Burger",
+  categoryName = "FOGO E CHAPA",
+  rewardName = "1 burger artesanal",
+  rewardDescription,
+  totalStampsRequired = 10,
+  logoUrl,
+  onJoin 
+}) => {
+  const desc = rewardDescription || `Complete ${totalStampsRequired} carimbos e ganhe: ${rewardName}.`;
+
   return (
     <div className="flex flex-1 flex-col justify-between space-y-4 py-1">
       <div className="space-y-4 my-auto">
@@ -20,23 +36,27 @@ export const ClientLandingView: React.FC<ClientLandingViewProps> = ({ onJoin }) 
         >
           {/* Logo & Category Header */}
           <div className="flex items-center gap-3.5 mb-5">
-            <BbqLogo className="w-12 h-12" />
-            <div>
-              <p className="text-[10px] font-extrabold tracking-[0.16em] text-zinc-400 uppercase">
-                FOGO E CHAPA
+            {logoUrl ? (
+              <img src={logoUrl} alt={establishmentName} className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-500/40" />
+            ) : (
+              <BbqLogo className="w-12 h-12" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-extrabold tracking-[0.16em] text-zinc-400 uppercase truncate">
+                {categoryName}
               </p>
-              <h2 className="text-xl font-black text-white tracking-tight mt-0.5">
-                Clube do Burger
+              <h2 className="text-xl font-black text-white tracking-tight mt-0.5 truncate">
+                {establishmentName}
               </h2>
             </div>
           </div>
 
           <h3 className="text-2xl font-black text-white tracking-tight leading-tight mb-3">
-            Ganhe 1 burger artesanal grátis!
+            Ganhe {rewardName} grátis!
           </h3>
 
           <p className="text-xs text-zinc-300 leading-relaxed font-medium">
-            Complete 10 carimbos e ganhe: 1 burger artesanal.
+            {desc}
           </p>
         </div>
 
@@ -57,7 +77,7 @@ export const ClientLandingView: React.FC<ClientLandingViewProps> = ({ onJoin }) 
             </li>
             <li className="flex items-start gap-3">
               <span className="font-bold text-zinc-400">3.</span>
-              <span>Complete 10 carimbos e resgate seu prêmio!</span>
+              <span>Complete {totalStampsRequired} carimbos e resgate seu prêmio!</span>
             </li>
           </ol>
         </div>

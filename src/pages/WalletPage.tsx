@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   CreditCard, 
@@ -7,11 +8,8 @@ import {
   Trophy, 
   User as UserIcon,
   Sparkles,
-  CheckCircle2,
-  Share2,
-  HelpCircle,
-  LogOut,
-  UtensilsCrossed
+  UtensilsCrossed,
+  CheckCircle2
 } from 'lucide-react';
 import { ClientCardView } from '../components/ClientCardView';
 import { ClientLandingView } from '../components/ClientLandingView';
@@ -19,79 +17,202 @@ import { ClientRewardView } from '../components/ClientRewardView';
 import { WalletListView } from '../components/WalletListView';
 import { QrCodeModal } from '../components/QrCodeModal';
 import { ScannerModal } from '../components/ScannerModal';
+import { fetchPublicProgramData } from '../services/walletService';
 import { LoyaltyCard } from '../types';
 
+const INITIAL_CARDS: LoyaltyCard[] = [
+  {
+    id: "clube-do-burger",
+    programSlug: "clube-do-burger",
+    establishmentName: "Clube do Burger",
+    titularName: "Ana Silva",
+    primaryColor: "#f59e0b",
+    secondaryColor: "#dc2626",
+    iconType: "pizza",
+    currentStamps: 4,
+    totalStampsRequired: 10,
+    rewardName: "1 burger artesanal",
+    rewardDescription: "Complete 10 carimbos e ganhe: 1 burger artesanal.",
+    token: "dvs_usr_ana_silva_clube_burger",
+    shortCode: "DVS-8492",
+    status: "active",
+    joinedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "mesa-cativa-parrilla",
+    programSlug: "mesa-cativa-parrilla",
+    establishmentName: "Mesa Cativa Parrilla",
+    titularName: "Ana Silva",
+    primaryColor: "#f59e0b",
+    secondaryColor: "#b91c1c",
+    iconType: "cutlery",
+    currentStamps: 7,
+    totalStampsRequired: 10,
+    rewardName: "1 sobremesa da casa",
+    rewardDescription: "Complete 10 carimbos e ganhe: 1 sobremesa da casa.",
+    token: "dvs_usr_ana_silva_mesa_cativa",
+    shortCode: "DVS-3921",
+    status: "active",
+    joinedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "cafe-aroma-gourmet",
+    programSlug: "cafe-aroma-gourmet",
+    establishmentName: "Café & Aroma Gourmet",
+    titularName: "Ana Silva",
+    primaryColor: "#f59e0b",
+    secondaryColor: "#78350f",
+    iconType: "coffee",
+    currentStamps: 9,
+    totalStampsRequired: 10,
+    rewardName: "1 cappuccino trufado",
+    rewardDescription: "Complete 10 carimbos e ganhe: 1 cappuccino trufado.",
+    token: "dvs_usr_ana_silva_cafe_aroma",
+    shortCode: "DVS-7712",
+    status: "active",
+    joinedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  }
+];
+
 export const WalletPage: React.FC = () => {
-  // Navigation tabs:
-  // 'card' (Cartão) | 'wallet' (Carteira) | 'scan' (Escanear) | 'achievements' (Conquistas) | 'profile' (Perfil) | 'landing' (Novo Restaurante)
+  const { slug } = useParams<{ slug?: string }>();
+  const navigate = useNavigate();
+
+  // Load cards from localStorage or fall back to default cards
+  const [cards, setCards] = useState<LoyaltyCard[]>(() => {
+    try {
+      const saved = localStorage.getItem('dvs_client_cards');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn("Could not load cards from storage", e);
+    }
+    return INITIAL_CARDS;
+  });
+
+  const [selectedCardId, setSelectedCardId] = useState<string>(() => {
+    return cards[0]?.id || "clube-do-burger";
+  });
+
   const [currentNav, setCurrentNav] = useState<'card' | 'wallet' | 'scan' | 'achievements' | 'profile' | 'landing'>('card');
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
-  // 3 registered restaurants matching the user's fidelity wallet
-  const registeredCards: LoyaltyCard[] = [
-    {
-      id: "clube-do-burger",
-      programSlug: "clube-do-burger",
-      establishmentName: "Clube do Burger",
+  // New restaurant info when user scans an unjoined restaurant QR code
+  const [incomingProgram, setIncomingProgram] = useState<{
+    slug: string;
+    establishmentName: string;
+    rewardName: string;
+    rewardDescription: string;
+    totalStampsRequired: number;
+    logoUrl?: string | null;
+  } | null>(null);
+
+  // Synchronize cards to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('dvs_client_cards', JSON.stringify(cards));
+    } catch (e) {
+      console.warn("Storage sync failed", e);
+    }
+  }, [cards]);
+
+  // Handle incoming restaurant QR code /p/:slug
+  useEffect(() => {
+    if (!slug) return;
+
+    const normalizedSlug = slug.toLowerCase().trim();
+    const existing = cards.find(
+      c => c.programSlug.toLowerCase() === normalizedSlug || c.id.toLowerCase() === normalizedSlug
+    );
+
+    if (existing) {
+      // If user already has this restaurant card in their wallet, open it directly!
+      setSelectedCardId(existing.id);
+      setCurrentNav('card');
+    } else {
+      // User is scanning a brand new restaurant QR Code!
+      // Fetch restaurant details or derive pleasant default
+      const defaultName = normalizedSlug
+        .split('-')
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+
+      fetchPublicProgramData(normalizedSlug).then((data) => {
+        if (data) {
+          setIncomingProgram({
+            slug: normalizedSlug,
+            establishmentName: data.establishmentName,
+            rewardName: data.rewardName,
+            rewardDescription: data.rewardDescription,
+            totalStampsRequired: data.totalStampsRequired,
+            logoUrl: data.logoUrl
+          });
+        } else {
+          setIncomingProgram({
+            slug: normalizedSlug,
+            establishmentName: defaultName || "Novo Restaurante",
+            rewardName: "1 cortesia especial",
+            rewardDescription: `Complete 10 carimbos e ganhe 1 cortesia especial no ${defaultName}.`,
+            totalStampsRequired: 10,
+            logoUrl: null
+          });
+        }
+        setCurrentNav('landing');
+      });
+    }
+  }, [slug, cards]);
+
+  const activeCard = cards.find(c => c.id === selectedCardId) || cards[0] || INITIAL_CARDS[0];
+
+  const handleSelectCard = (card: LoyaltyCard) => {
+    setSelectedCardId(card.id);
+    setCurrentNav('card');
+    navigate(`/p/${card.programSlug}`);
+  };
+
+  // When user clicks "Quero meu cartão" on the restaurant's onboarding page
+  const handleJoinIncomingProgram = () => {
+    const prog = incomingProgram || {
+      slug: slug || "novo-restaurante",
+      establishmentName: "Restaurante Parceiro",
+      rewardName: "1 prêmio especial",
+      rewardDescription: "Complete 10 carimbos e resgate seu prêmio!",
+      totalStampsRequired: 10,
+      logoUrl: null
+    };
+
+    const newCardId = prog.slug;
+    const newCard: LoyaltyCard = {
+      id: newCardId,
+      programSlug: prog.slug,
+      establishmentName: prog.establishmentName,
       titularName: "Ana Silva",
       primaryColor: "#f59e0b",
       secondaryColor: "#dc2626",
       iconType: "pizza",
-      currentStamps: 4,
-      totalStampsRequired: 10,
-      rewardName: "1 burger artesanal",
-      rewardDescription: "Complete 10 carimbos e ganhe: 1 burger artesanal.",
-      token: "dvs_usr_ana_silva_clube_burger",
-      shortCode: "DVS-8492",
+      currentStamps: 1, // Welcome stamp!
+      totalStampsRequired: prog.totalStampsRequired || 10,
+      rewardName: prog.rewardName,
+      rewardDescription: prog.rewardDescription,
+      token: `dvs_usr_ana_${prog.slug}_${Date.now()}`,
+      shortCode: `DVS-${Math.floor(1000 + Math.random() * 9000)}`,
       status: "active",
       joinedAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
-    },
-    {
-      id: "mesa-cativa-parrilla",
-      programSlug: "mesa-cativa-parrilla",
-      establishmentName: "Mesa Cativa Parrilla",
-      titularName: "Ana Silva",
-      primaryColor: "#f59e0b",
-      secondaryColor: "#b91c1c",
-      iconType: "cutlery",
-      currentStamps: 7,
-      totalStampsRequired: 10,
-      rewardName: "1 sobremesa da casa",
-      rewardDescription: "Complete 10 carimbos e ganhe: 1 sobremesa da casa.",
-      token: "dvs_usr_ana_silva_mesa_cativa",
-      shortCode: "DVS-3921",
-      status: "active",
-      joinedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    },
-    {
-      id: "cafe-aroma-gourmet",
-      programSlug: "cafe-aroma-gourmet",
-      establishmentName: "Café & Aroma Gourmet",
-      titularName: "Ana Silva",
-      primaryColor: "#f59e0b",
-      secondaryColor: "#78350f",
-      iconType: "coffee",
-      currentStamps: 9,
-      totalStampsRequired: 10,
-      rewardName: "1 cappuccino trufado",
-      rewardDescription: "Complete 10 carimbos e ganhe: 1 cappuccino trufado.",
-      token: "dvs_usr_ana_silva_cafe_aroma",
-      shortCode: "DVS-7712",
-      status: "active",
-      joinedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    }
-  ];
+    };
 
-  const [selectedCardId, setSelectedCardId] = useState<string>("clube-do-burger");
+    setCards(prev => {
+      if (prev.some(c => c.id === newCardId)) return prev;
+      return [newCard, ...prev];
+    });
 
-  const activeCard = registeredCards.find(c => c.id === selectedCardId) || registeredCards[0];
-
-  const handleSelectCard = (card: LoyaltyCard) => {
-    setSelectedCardId(card.id);
+    setSelectedCardId(newCardId);
     setCurrentNav('card');
   };
 
@@ -107,7 +228,9 @@ export const WalletPage: React.FC = () => {
             </div>
             <div>
               <h1 className="text-sm font-black text-white leading-tight">DVS Rewards</h1>
-              <p className="text-[10px] text-zinc-400 font-medium">Sua Carteira Digital</p>
+              <p className="text-[10px] text-zinc-400 font-medium">
+                {currentNav === 'card' ? activeCard.establishmentName : 'Sua Carteira Digital'}
+              </p>
             </div>
           </div>
 
@@ -123,10 +246,10 @@ export const WalletPage: React.FC = () => {
       {/* Main Fullscreen Content Container */}
       <main className="flex-1 w-full max-w-lg mx-auto px-4 sm:px-6 pt-4 pb-28 flex flex-col">
         <AnimatePresence mode="wait">
-          {/* Screen 1: O Cartão Digital Ativo */}
+          {/* Screen 1: O Cartão Digital Ativo do Restaurante */}
           {currentNav === 'card' && (
             <motion.div
-              key="tab-card"
+              key={`tab-card-${activeCard.id}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
@@ -141,7 +264,7 @@ export const WalletPage: React.FC = () => {
             </motion.div>
           )}
 
-          {/* Screen 2: Minha Carteira - Lista de Cartões Cadastrados */}
+          {/* Screen 2: Minha Carteira - Lista de Todos os Cartões do Usuário */}
           {currentNav === 'wallet' && (
             <motion.div
               key="tab-wallet"
@@ -152,7 +275,7 @@ export const WalletPage: React.FC = () => {
               className="flex-1 flex flex-col"
             >
               <WalletListView
-                cards={registeredCards}
+                cards={cards}
                 selectedCardId={selectedCardId}
                 onSelectCard={handleSelectCard}
                 onViewActiveCard={() => setCurrentNav('card')}
@@ -161,7 +284,7 @@ export const WalletPage: React.FC = () => {
             </motion.div>
           )}
 
-          {/* Screen 3: Landing / Adesão de Novo Restaurante */}
+          {/* Screen 3: Landing / Adesão de Novo Restaurante Escaneado */}
           {currentNav === 'landing' && (
             <motion.div
               key="tab-landing"
@@ -172,10 +295,12 @@ export const WalletPage: React.FC = () => {
               className="flex-1 flex flex-col"
             >
               <ClientLandingView
-                onJoin={() => {
-                  setSelectedCardId("clube-do-burger");
-                  setCurrentNav('card');
-                }}
+                establishmentName={incomingProgram?.establishmentName || "Clube do Burger"}
+                rewardName={incomingProgram?.rewardName || "1 burger artesanal"}
+                rewardDescription={incomingProgram?.rewardDescription}
+                totalStampsRequired={incomingProgram?.totalStampsRequired || 10}
+                logoUrl={incomingProgram?.logoUrl}
+                onJoin={handleJoinIncomingProgram}
               />
             </motion.div>
           )}
@@ -192,8 +317,8 @@ export const WalletPage: React.FC = () => {
             >
               <ClientRewardView
                 onRedeem={() => setCurrentNav('card')}
-                rewardTitle="1 burger artesanal"
-                stampsCount={10}
+                rewardTitle={activeCard.rewardName}
+                stampsCount={activeCard.totalStampsRequired}
               />
             </motion.div>
           )}
@@ -221,7 +346,7 @@ export const WalletPage: React.FC = () => {
                     <p className="text-xs text-zinc-400 truncate">ana.silva@gmail.com</p>
                     <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-bold">
                       <Sparkles className="w-3 h-3" />
-                      Cliente VIP • 3 Cartões Ativos
+                      Cliente VIP • {cards.length} Cartões Ativos
                     </span>
                   </div>
                 </div>
@@ -229,11 +354,13 @@ export const WalletPage: React.FC = () => {
                 <div className="mt-4 space-y-2.5">
                   <div className="p-4 rounded-2xl bg-[#111215] border border-white/5 flex items-center justify-between text-xs">
                     <span className="text-zinc-400 font-medium">Total de carimbos acumulados</span>
-                    <span className="font-black text-amber-400 text-sm">20 carimbos</span>
+                    <span className="font-black text-amber-400 text-sm">
+                      {cards.reduce((acc, c) => acc + (c.currentStamps || 0), 0)} carimbos
+                    </span>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#111215] border border-white/5 flex items-center justify-between text-xs">
-                    <span className="text-zinc-400 font-medium">Prêmios resgatados</span>
-                    <span className="font-black text-emerald-400 text-sm">2 prêmios</span>
+                    <span className="text-zinc-400 font-medium">Restaurantes na Carteira</span>
+                    <span className="font-black text-emerald-400 text-sm">{cards.length} restaurantes</span>
                   </div>
                 </div>
               </div>
@@ -329,9 +456,27 @@ export const WalletPage: React.FC = () => {
       <ScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
-        onScanSuccess={() => {
+        onScanSuccess={(detectedUrl) => {
           setIsScannerOpen(false);
-          alert('QR Code lido com sucesso!');
+          // If customer scans a restaurant QR code with their camera:
+          try {
+            const urlObj = new URL(detectedUrl);
+            const pathParts = urlObj.pathname.split('/');
+            const pIdx = pathParts.indexOf('p');
+            if (pIdx !== -1 && pathParts[pIdx + 1]) {
+              navigate(`/p/${pathParts[pIdx + 1]}`);
+              return;
+            }
+          } catch {
+            if (detectedUrl.includes('/p/')) {
+              const part = detectedUrl.split('/p/')[1]?.split('/')[0];
+              if (part) {
+                navigate(`/p/${part}`);
+                return;
+              }
+            }
+          }
+          alert(`QR Code lido: ${detectedUrl}`);
         }}
       />
     </div>
