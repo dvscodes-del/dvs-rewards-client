@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Wifi, 
-  Battery, 
   CreditCard, 
   Layers, 
   Camera, 
@@ -12,7 +10,8 @@ import {
   CheckCircle2,
   Share2,
   HelpCircle,
-  LogOut
+  LogOut,
+  UtensilsCrossed
 } from 'lucide-react';
 import { ClientCardView } from '../components/ClientCardView';
 import { ClientLandingView } from '../components/ClientLandingView';
@@ -23,13 +22,13 @@ import { ScannerModal } from '../components/ScannerModal';
 import { LoyaltyCard } from '../types';
 
 export const WalletPage: React.FC = () => {
-  // Navigation tabs matching the user's reference prints:
+  // Navigation tabs:
   // 'card' (Cartão) | 'wallet' (Carteira) | 'scan' (Escanear) | 'achievements' (Conquistas) | 'profile' (Perfil) | 'landing' (Novo Restaurante)
   const [currentNav, setCurrentNav] = useState<'card' | 'wallet' | 'scan' | 'achievements' | 'profile' | 'landing'>('card');
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
-  // 3 registered restaurants matching Print 4
+  // 3 registered restaurants matching the user's fidelity wallet
   const registeredCards: LoyaltyCard[] = [
     {
       id: "clube-do-burger",
@@ -97,160 +96,165 @@ export const WalletPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#000000] text-zinc-100 flex flex-col items-center justify-center p-0 sm:py-6 sm:px-4 font-sans select-none selection:bg-amber-500/30 selection:text-amber-300">
+    <div className="min-h-screen w-full bg-[#070809] text-zinc-100 flex flex-col justify-between relative selection:bg-amber-500/30 selection:text-amber-300">
       
-      {/* Modern Smartphone Mockup Frame matching Print 4 & Print 5 */}
-      <div className="w-full max-w-[390px] h-[100dvh] sm:h-[844px] bg-[#070809] sm:rounded-[50px] sm:border-[8px] sm:border-[#1c1d22] sm:shadow-[0_25px_80px_rgba(0,0,0,0.95)] flex flex-col justify-between relative overflow-hidden ring-1 ring-white/10">
-        
-        {/* Dynamic Island and Status Bar matching Print 4 & 5 */}
-        <div className="pt-3 px-7 flex items-center justify-between text-xs text-zinc-400 font-semibold shrink-0 z-30">
-          <span>9:41</span>
-          
-          {/* Dynamic Island Pill */}
-          <div className="w-24 h-5 bg-black rounded-full border border-white/5 flex items-center justify-end px-2 shadow-inner">
-            <span className="w-2 h-2 rounded-full bg-zinc-800" />
+      {/* Top Header Bar */}
+      <header className="w-full border-b border-white/[0.06] bg-[#0a0b0d]/80 backdrop-blur-md sticky top-0 z-30">
+        <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500 font-black text-sm">
+              <UtensilsCrossed className="w-4 h-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-black text-white leading-tight">DVS Rewards</h1>
+              <p className="text-[10px] text-zinc-400 font-medium">Sua Carteira Digital</p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-zinc-300">
-            <Wifi className="w-3.5 h-3.5" />
-            <Battery className="w-4 h-4" />
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#052e16] border border-emerald-500/30 px-2.5 py-1 text-[11px] font-extrabold text-emerald-400 shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Ao vivo
+            </span>
           </div>
         </div>
+      </header>
 
-        {/* Screen Content Body */}
-        <div className="flex-1 px-5 pt-2 pb-2 flex flex-col overflow-y-auto no-scrollbar z-10">
-          <AnimatePresence mode="wait">
-            {/* Screen 1: O Cartão Digital Ativo (Print 5) */}
-            {currentNav === 'card' && (
-              <motion.div
-                key="tab-card"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col"
-              >
-                <ClientCardView
-                  card={activeCard}
-                  onShowQr={() => setIsQrOpen(true)}
-                  customerName="Ana Silva"
-                />
-              </motion.div>
-            )}
+      {/* Main Fullscreen Content Container */}
+      <main className="flex-1 w-full max-w-lg mx-auto px-4 sm:px-6 pt-4 pb-28 flex flex-col">
+        <AnimatePresence mode="wait">
+          {/* Screen 1: O Cartão Digital Ativo */}
+          {currentNav === 'card' && (
+            <motion.div
+              key="tab-card"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col"
+            >
+              <ClientCardView
+                card={activeCard}
+                onShowQr={() => setIsQrOpen(true)}
+                customerName="Ana Silva"
+              />
+            </motion.div>
+          )}
 
-            {/* Screen 2: Minha Carteira - Lista de Cartões (Print 4) */}
-            {currentNav === 'wallet' && (
-              <motion.div
-                key="tab-wallet"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col"
-              >
-                <WalletListView
-                  cards={registeredCards}
-                  selectedCardId={selectedCardId}
-                  onSelectCard={handleSelectCard}
-                  onViewActiveCard={() => setCurrentNav('card')}
-                  onAddNewRestaurant={() => setCurrentNav('landing')}
-                />
-              </motion.div>
-            )}
+          {/* Screen 2: Minha Carteira - Lista de Cartões Cadastrados */}
+          {currentNav === 'wallet' && (
+            <motion.div
+              key="tab-wallet"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col"
+            >
+              <WalletListView
+                cards={registeredCards}
+                selectedCardId={selectedCardId}
+                onSelectCard={handleSelectCard}
+                onViewActiveCard={() => setCurrentNav('card')}
+                onAddNewRestaurant={() => setCurrentNav('landing')}
+              />
+            </motion.div>
+          )}
 
-            {/* Screen 3: Landing / Adesão de Novo Restaurante (Print 6) */}
-            {currentNav === 'landing' && (
-              <motion.div
-                key="tab-landing"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col"
-              >
-                <ClientLandingView
-                  onJoin={() => {
-                    setSelectedCardId("clube-do-burger");
-                    setCurrentNav('card');
-                  }}
-                />
-              </motion.div>
-            )}
+          {/* Screen 3: Landing / Adesão de Novo Restaurante */}
+          {currentNav === 'landing' && (
+            <motion.div
+              key="tab-landing"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col"
+            >
+              <ClientLandingView
+                onJoin={() => {
+                  setSelectedCardId("clube-do-burger");
+                  setCurrentNav('card');
+                }}
+              />
+            </motion.div>
+          )}
 
-            {/* Screen 4: Conquistas / Prêmios Desbloqueados (Print 7) */}
-            {currentNav === 'achievements' && (
-              <motion.div
-                key="tab-achievements"
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col"
-              >
-                <ClientRewardView
-                  onRedeem={() => setCurrentNav('card')}
-                  rewardTitle="1 burger artesanal"
-                  stampsCount={10}
-                />
-              </motion.div>
-            )}
+          {/* Screen 4: Conquistas / Prêmios Desbloqueados */}
+          {currentNav === 'achievements' && (
+            <motion.div
+              key="tab-achievements"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col"
+            >
+              <ClientRewardView
+                onRedeem={() => setCurrentNav('card')}
+                rewardTitle="1 burger artesanal"
+                stampsCount={10}
+              />
+            </motion.div>
+          )}
 
-            {/* Screen 5: Perfil do Cliente */}
-            {currentNav === 'profile' && (
-              <motion.div
-                key="tab-profile"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col justify-between py-2 space-y-4"
-              >
-                <div>
-                  <h2 className="text-xl font-black text-white tracking-tight">Meu Perfil</h2>
-                  <p className="text-xs text-zinc-400">Conta DVS Rewards Cliente</p>
+          {/* Screen 5: Perfil do Cliente */}
+          {currentNav === 'profile' && (
+            <motion.div
+              key="tab-profile"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col justify-between py-2 space-y-4"
+            >
+              <div>
+                <h2 className="text-xl font-black text-white tracking-tight">Meu Perfil</h2>
+                <p className="text-xs text-zinc-400">Conta DVS Rewards Cliente</p>
 
-                  <div className="mt-5 p-4 rounded-3xl bg-[#111215] border border-white/10 flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-full bg-[#f59e0b] text-zinc-950 font-black text-xl flex items-center justify-center shadow-lg">
-                      AS
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black text-white">Ana Silva</h3>
-                      <p className="text-xs text-zinc-400">ana.silva@gmail.com</p>
-                      <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-bold">
-                        <Sparkles className="w-2.5 h-2.5" />
-                        Cliente VIP • 3 Cartões Ativos
-                      </span>
-                    </div>
+                <div className="mt-5 p-5 rounded-3xl bg-[#111215] border border-white/10 flex items-center gap-4 shadow-lg">
+                  <div className="w-16 h-16 rounded-full bg-[#f59e0b] text-zinc-950 font-black text-2xl flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+                    AS
                   </div>
-
-                  <div className="mt-4 space-y-2">
-                    <div className="p-3.5 rounded-2xl bg-[#111215] border border-white/5 flex items-center justify-between text-xs">
-                      <span className="text-zinc-400">Total de carimbos acumulados</span>
-                      <span className="font-black text-amber-400 text-sm">20 carimbos</span>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-[#111215] border border-white/5 flex items-center justify-between text-xs">
-                      <span className="text-zinc-400">Prêmios resgatados</span>
-                      <span className="font-black text-emerald-400 text-sm">2 prêmios</span>
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-black text-white truncate">Ana Silva</h3>
+                    <p className="text-xs text-zinc-400 truncate">ana.silva@gmail.com</p>
+                    <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-bold">
+                      <Sparkles className="w-3 h-3" />
+                      Cliente VIP • 3 Cartões Ativos
+                    </span>
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-4">
-                  <button
-                    onClick={() => setCurrentNav('wallet')}
-                    className="w-full py-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all"
-                  >
-                    <Layers className="w-4 h-4 text-amber-400" />
-                    Voltar para Minha Carteira
-                  </button>
+                <div className="mt-4 space-y-2.5">
+                  <div className="p-4 rounded-2xl bg-[#111215] border border-white/5 flex items-center justify-between text-xs">
+                    <span className="text-zinc-400 font-medium">Total de carimbos acumulados</span>
+                    <span className="font-black text-amber-400 text-sm">20 carimbos</span>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-[#111215] border border-white/5 flex items-center justify-between text-xs">
+                    <span className="text-zinc-400 font-medium">Prêmios resgatados</span>
+                    <span className="font-black text-emerald-400 text-sm">2 prêmios</span>
+                  </div>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+              </div>
 
-        {/* Bottom Navigation Bar matching Print 4 & Print 2 */}
-        <div className="px-3 py-2 bg-[#0a0b0d]/95 backdrop-blur-lg border-t border-white/[0.08] flex items-center justify-around shrink-0 z-30">
+              <div className="space-y-2 pt-4">
+                <button
+                  onClick={() => setCurrentNav('wallet')}
+                  className="w-full py-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+                >
+                  <Layers className="w-4 h-4 text-amber-400" />
+                  Voltar para Minha Carteira
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* Fixed Bottom Navigation Bar in Full Width */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#0a0b0d]/95 backdrop-blur-xl border-t border-white/[0.08] shadow-[0_-10px_30px_rgba(0,0,0,0.8)]">
+        <div className="max-w-lg mx-auto flex items-center justify-around py-2.5 px-3">
           {/* 1. Cartão */}
           <button
             onClick={() => setCurrentNav('card')}
@@ -264,7 +268,7 @@ export const WalletPage: React.FC = () => {
             <span className="text-[10px]">Cartão</span>
           </button>
 
-          {/* 2. Carteira (Ativo no Print 4) */}
+          {/* 2. Carteira */}
           <button
             onClick={() => setCurrentNav('wallet')}
             className={`flex flex-col items-center gap-1 py-1 px-3 rounded-2xl transition-all ${
@@ -312,12 +316,7 @@ export const WalletPage: React.FC = () => {
             <span className="text-[10px]">Perfil</span>
           </button>
         </div>
-
-        {/* Home Indicator line */}
-        <div className="pb-1.5 flex justify-center shrink-0 bg-[#0a0b0d]">
-          <div className="w-32 h-1 bg-white/20 rounded-full" />
-        </div>
-      </div>
+      </nav>
 
       {/* QR Code Presentation Modal for counter attendant */}
       <QrCodeModal
