@@ -1,3 +1,5 @@
+import type { CardDesign } from "./lib/card-design";
+
 export interface LoyaltyCard {
   id: string; // card id or slug
   programSlug: string;
@@ -7,13 +9,14 @@ export interface LoyaltyCard {
   logoUrl?: string;
   primaryColor?: string;
   secondaryColor?: string;
-  iconType?: string; // 'burger' | 'coffee' | 'pizza' | 'cutlery' | 'star' | 'gift'
+  iconType?: string;
+  design?: CardDesign;
   currentStamps: number;
   totalStampsRequired: number;
   rewardName: string;
   rewardDescription?: string;
-  token: string; // customer unique card token (e.g. 36 char or 8-char code)
-  shortCode: string; // 8-char redemption/stamping code (e.g. DVS-8492)
+  token: string;
+  shortCode: string;
   status: 'active' | 'completed' | 'redeemed';
   joinedAt: string;
   updatedAt: string;

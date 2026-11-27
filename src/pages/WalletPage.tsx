@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { LoyaltyCard, CustomerProfile } from '../types';
+import { type CardDesign } from '../lib/card-design';
 import { 
   subscribeToCards, 
   subscribeToProfile, 
@@ -27,7 +28,7 @@ import {
   joinLoyaltyProgram,
   markRewardAsRedeemed 
 } from '../services/walletService';
-import { LoyaltyCardView } from '../components/LoyaltyCardView';
+import { LoyaltyCard as InteractiveLoyaltyCard } from '../components/LoyaltyCard';
 import { QrCodeModal } from '../components/QrCodeModal';
 import { ScannerModal } from '../components/ScannerModal';
 import { RewardCompletedModal } from '../components/RewardCompletedModal';
@@ -260,11 +261,27 @@ export const WalletPage: React.FC<WalletPageProps> = ({ user }) => {
                 </div>
               )}
 
-              {/* The Real 3D Interactive Loyalty Card (Screenshot 1) */}
-              <div className="w-full pt-0.5">
-                <LoyaltyCardView 
-                  card={activeCard} 
-                  onClick={() => setIsQrOpen(true)}
+              {/* The Real 3D Interactive Loyalty Card matching SmartphonePreview */}
+              <div className="w-full pt-0.5 cursor-pointer" onClick={() => setIsQrOpen(true)}>
+                <InteractiveLoyaltyCard 
+                  design={activeCard.design || {
+                    style: "moderno",
+                    primary: activeCard.primaryColor || "#f59e0b",
+                    secondary: activeCard.secondaryColor || "#dc2626",
+                    background: "#18191c",
+                    text: "#ffffff",
+                    font: "sans",
+                    radius: 26,
+                    stampIcon: (activeCard.iconType as any) || "beef",
+                    borderStyle: "none",
+                  }}
+                  name={activeCard.establishmentName || "Clube do Burger"}
+                  businessName={activeCard.establishmentName || "Clube do Burger"}
+                  stamps={current}
+                  required={total}
+                  rewardName={rewardTitle}
+                  customerName={activeCard.titularName || "Cliente"}
+                  interactive3d
                 />
               </div>
 
