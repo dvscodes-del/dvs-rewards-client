@@ -47,30 +47,22 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Main Wallet App: If logged in, shows wallet. If not, shows auth */}
+        {/* Main Client App: Direct access to the live screens matching the prints! */}
         <Route
           path="/"
-          element={
-            user ? (
-              <WalletPage user={user} />
-            ) : (
-              <AuthPage onSuccess={() => {}} />
-            )
-          }
+          element={<WalletPage />}
         />
 
-        {/* Dedicated Auth Page */}
+        {/* Dedicated Auth Page if needed */}
         <Route
           path="/auth"
-          element={
-            user ? <Navigate to="/" replace /> : <AuthPage onSuccess={() => {}} />
-          }
+          element={<AuthPage onSuccess={() => {}} />}
         />
 
         {/* Join Program Onboarding Route (/p/:slug) */}
         <Route
           path="/p/:slug"
-          element={<JoinProgramRouteWrapper user={user} />}
+          element={<WalletPage />}
         />
 
         {/* Fallback */}

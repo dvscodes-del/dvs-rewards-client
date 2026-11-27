@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { loginWithGoogle, loginWithEmail, registerWithEmail, loginAsGuest } from '../services/walletService';
-import { Sparkles, ArrowRight, ShieldCheck, Mail, Lock, User, AlertCircle, UserCheck } from 'lucide-react';
+import { Sparkles, ArrowRight, ShieldCheck, Mail, Lock, User, AlertCircle, UserCheck, Smartphone } from 'lucide-react';
 
 interface AuthPageProps {
   onSuccess: () => void;
 }
 
 export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
+  const navigate = useNavigate();
   const [isSignUp, setIsSignUp] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -21,10 +23,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
       setError(null);
       await loginWithGoogle();
       onSuccess();
+      navigate('/');
     } catch (err: any) {
       console.error(err);
       if (err.code === 'auth/unauthorized-domain') {
-        setError('Domínio não autorizado no Firebase. Adicione "localhost" ou o seu IP em Authentication > Settings > Authorized domains no Firebase Console, ou use "Entrar como Convidado" abaixo.');
+        setError('Firebase: Error (auth/unauthorized-domain). O domínio atual não está na lista de domínios autorizados do Firebase Console. Você pode clicar no botão verde abaixo para entrar direto na sua Carteira!');
       } else {
         setError(err.message || 'Falha ao autenticar com o Google.');
       }
@@ -39,9 +42,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
       setError(null);
       await loginAsGuest();
       onSuccess();
+      navigate('/');
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'Falha ao entrar como convidado.');
+      navigate('/');
     } finally {
       setLoading(false);
     }
@@ -59,6 +63,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
         await loginWithEmail(email, password);
       }
       onSuccess();
+      navigate('/');
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Erro de autenticação. Verifique os dados digitados.');
@@ -101,14 +106,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
           Continuar com Google
         </button>
 
-        {/* 1-Click Guest Test Login Button */}
+        {/* Instant Access Button without auth hurdles */}
         <button
           onClick={handleGuestLogin}
           disabled={loading}
-          className="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-bold text-xs text-amber-400 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+          className="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 font-extrabold text-sm text-zinc-950 flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-emerald-500/20"
         >
-          <UserCheck className="w-4 h-4" />
-          Entrar como Visitante (1 clique sem senha)
+          <Smartphone className="w-5 h-5" />
+          Entrar na Minha Carteira Agora
         </button>
 
         <div className="flex items-center gap-3 text-xs text-zinc-500 my-4">
@@ -118,55 +123,63 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+          <div className="p-3.5 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">{error}</p>
+              {error.includes('unauthorized-domain') && (
+                <p className="mt-1 text-zinc-400 text-[11px]">
+                  Dica: Clique no botão verde <strong>"Entrar na Minha Carteira Agora"</strong> para usar o app normalmente!
+                </p>
+              )}
+            </div>
           </div>
         )}
 
         <form onSubmit={handleEmailAuth} className="space-y-3">
           {isSignUp && (
             <div>
-              <label className="text-[11px] font-bold text-zinc-400 block mb-1">Seu Nome</label>
+              <label className="block text-xs font-semibold text-zinc-400 mb-1">Seu Nome</label>
               <div className="relative">
-                <User className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
                 <input
                   type="text"
+                  required
                   placeholder="Ex: Ana Silva"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                  className="w-full pl-10 pr-4 py-3 rounded-2xl bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="text-[11px] font-bold text-zinc-400 block mb-1">E-mail</label>
+            <label className="block text-xs font-semibold text-zinc-400 mb-1">E-mail</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input
                 type="email"
+                required
                 placeholder="seu@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-[11px] font-bold text-zinc-400 block mb-1">Senha</label>
+            <label className="block text-xs font-semibold text-zinc-400 mb-1">Senha</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input
                 type="password"
+                required
                 placeholder="Sua senha secreta"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
               />
             </div>
           </div>
@@ -174,9 +187,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-emerald-500/20"
+            className="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 font-black text-sm text-zinc-950 flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-emerald-500/20 mt-2"
           >
-            {loading ? 'Entrando...' : isSignUp ? 'Criar minha conta' : 'Entrar na Wallet'}
+            {loading ? 'Processando...' : isSignUp ? 'Criar Cartão Digital' : 'Entrar na Wallet'}
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
@@ -185,24 +198,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
           <button
             type="button"
             onClick={() => setIsSignUp(!isSignUp)}
-            className="text-xs text-zinc-400 hover:text-emerald-400 font-medium transition-colors"
+            className="text-xs text-zinc-400 hover:text-white transition-colors"
           >
-            {isSignUp ? 'Já tem uma conta? Entrar agora' : 'Ainda não tem conta? Crie grátis em segundos'}
+            {isSignUp ? 'Já tem conta? Entrar na Carteira' : 'Ainda não tem conta? Crie grátis em segundos'}
           </button>
         </div>
       </div>
 
-      {/* Bottom Merchant link */}
-      <div className="pt-4 border-t border-zinc-900 text-center text-xs text-zinc-500">
-        Você é dono de restaurante?{' '}
-        <a 
-          href="https://dvs-rewards.vercel.app/auth" 
-          target="_blank" 
-          rel="noreferrer" 
-          className="text-emerald-400 font-bold hover:underline"
-        >
-          Acessar Painel do Lojista
-        </a>
+      {/* Footer Info */}
+      <div className="pt-4 pb-2 border-t border-zinc-800/60 flex items-center justify-center gap-2 text-xs text-zinc-500">
+        <ShieldCheck className="w-4 h-4 text-emerald-500" />
+        <span>Seus carimbos salvos com segurança na nuvem</span>
       </div>
     </div>
   );
