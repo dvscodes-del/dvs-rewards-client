@@ -1,5 +1,4 @@
 import { 
-  signInWithPopup, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
   signInAnonymously,
@@ -19,18 +18,12 @@ import {
   updateDoc,
   serverTimestamp 
 } from "firebase/firestore";
-import { auth, googleProvider, db } from "../lib/firebase";
+import { auth, db } from "../lib/firebase";
 import { LoyaltyCard, CustomerProfile } from "../types";
 
 const MERCHANT_API_URL = import.meta.env.VITE_MERCHANT_API_URL || "https://dvs-rewards.vercel.app";
 
-// Authentication helpers
-export const loginWithGoogle = async (): Promise<User> => {
-  const result = await signInWithPopup(auth, googleProvider);
-  await syncUserProfile(result.user);
-  return result.user;
-};
-
+// Authentication helpers (e-mail e senha ou acesso direto sem Google OAuth)
 export const loginWithEmail = async (email: string, pass: string): Promise<User> => {
   const result = await signInWithEmailAndPassword(auth, email, pass);
   await syncUserProfile(result.user);
