@@ -84,17 +84,25 @@ export const ClientCardView: React.FC<ClientCardViewProps> = ({
         <div className="relative z-10 flex flex-col justify-between h-full">
           {/* Card Top Row */}
           <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <BbqLogo className="w-12 h-12" />
+            <div className="flex items-center gap-3 min-w-0">
+              {card?.logoUrl ? (
+                <img
+                  src={card.logoUrl}
+                  alt={establishmentName}
+                  className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400/50 shrink-0"
+                />
+              ) : (
+                <BbqLogo className="w-12 h-12 shrink-0" />
+              )}
 
               <div className="min-w-0">
-                <p className="text-[10px] font-extrabold tracking-[0.16em] text-zinc-400 uppercase leading-none">
-                  FOGO E CHAPA
+                <p className="text-[10px] font-extrabold tracking-[0.16em] text-zinc-400 uppercase leading-none truncate">
+                  {establishmentName}
                 </p>
-                <h3 className="text-xl font-black text-white tracking-tight drop-shadow-sm mt-1 leading-tight truncate max-w-[150px]">
-                  {establishmentName.length > 14 ? `${establishmentName.slice(0, 11)} ...` : establishmentName}
+                <h3 className="text-xl font-black text-white tracking-tight drop-shadow-sm mt-1 leading-tight truncate max-w-[175px]">
+                  {card?.programSlug ? establishmentName : establishmentName}
                 </h3>
-                <p className="text-xs text-zinc-300 font-medium mt-0.5 opacity-90 truncate max-w-[150px]">
+                <p className="text-xs text-zinc-300 font-medium mt-0.5 opacity-90 truncate max-w-[175px]">
                   Titular: {titular}
                 </p>
               </div>
