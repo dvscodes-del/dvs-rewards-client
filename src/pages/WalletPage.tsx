@@ -9,7 +9,7 @@ import {
   User as UserIcon,
   Sparkles,
   UtensilsCrossed,
-  CheckCircle2
+  LogOut
 } from 'lucide-react';
 import { ClientCardView } from '../components/ClientCardView';
 import { ClientLandingView } from '../components/ClientLandingView';
@@ -18,6 +18,7 @@ import { WalletListView } from '../components/WalletListView';
 import { QrCodeModal } from '../components/QrCodeModal';
 import { ScannerModal } from '../components/ScannerModal';
 import { fetchPublicProgramData } from '../services/walletService';
+import { ClientAccount } from '../services/clientAuthService';
 import { LoyaltyCard } from '../types';
 
 const INITIAL_CARDS: LoyaltyCard[] = [
@@ -77,14 +78,27 @@ const INITIAL_CARDS: LoyaltyCard[] = [
   }
 ];
 
-export const WalletPage: React.FC = () => {
+interface WalletPageProps {
+  client: ClientAccount;
+  onLogout: () => void;
+}
+
+export const WalletPage: React.FC<WalletPageProps> = ({ client, onLogout }) => {
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
 
-  // Load cards from localStorage or fall back to default cards
+  const storageKey = `dvs_client_cards_${client.id}`;
+  const clientInitials = client.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join('') || 'CL';
+
+  // Load cards for this specific client account
   const [cards, setCards] = useState<LoyaltyCard[]>(() => {
     try {
-      const saved = localStorage.getItem('dvs_client_cards');
+      const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -92,7 +106,7 @@ export const WalletPage: React.FC = () => {
     } catch (e) {
       console.warn("Could not load cards from storage", e);
     }
-    return INITIAL_CARDS;
+    return INITIAL_CARDS.map((c) => ({ ...c, titularName: client.name }));
   });
 
   const [selectedCardId, setSelectedCardId] = useState<string>(() => {
@@ -113,14 +127,14 @@ export const WalletPage: React.FC = () => {
     logoUrl?: string | null;
   } | null>(null);
 
-  // Synchronize cards to localStorage
+  // Synchronize cards to localStorage for this client
   useEffect(() => {
     try {
-      localStorage.setItem('dvs_client_cards', JSON.stringify(cards));
+      localStorage.setItem(storageKey, JSON.stringify(cards));
     } catch (e) {
       console.warn("Storage sync failed", e);
     }
-  }, [cards]);
+  }, [cards, storageKey]);
 
   // Handle incoming restaurant QR code /p/:slug
   useEffect(() => {
@@ -192,7 +206,7 @@ export const WalletPage: React.FC = () => {
       id: newCardId,
       programSlug: prog.slug,
       establishmentName: prog.establishmentName,
-      titularName: "Ana Silva",
+      titularName: client.name,
       primaryColor: "#f59e0b",
       secondaryColor: "#dc2626",
       iconType: "pizza",
@@ -259,7 +273,7 @@ export const WalletPage: React.FC = () => {
               <ClientCardView
                 card={activeCard}
                 onShowQr={() => setIsQrOpen(true)}
-                customerName="Ana Silva"
+                customerName={client.name}
               />
             </motion.div>
           )}
@@ -339,11 +353,11 @@ export const WalletPage: React.FC = () => {
 
                 <div className="mt-5 p-5 rounded-3xl bg-[#111215] border border-white/10 flex items-center gap-4 shadow-lg">
                   <div className="w-16 h-16 rounded-full bg-[#f59e0b] text-zinc-950 font-black text-2xl flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
-                    AS
+                    {clientInitials}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-black text-white truncate">Ana Silva</h3>
-                    <p className="text-xs text-zinc-400 truncate">ana.silva@gmail.com</p>
+                    <h3 className="text-lg font-black text-white truncate">{client.name}</h3>
+                    <p className="text-xs text-zinc-400 truncate">Conta com nome e senha</p>
                     <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-bold">
                       <Sparkles className="w-3 h-3" />
                       Cliente VIP • {cards.length} Cartões Ativos
@@ -365,13 +379,20 @@ export const WalletPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="space-y-2 pt-4">
+              <div className="space-y-2.5 pt-4">
                 <button
                   onClick={() => setCurrentNav('wallet')}
                   className="w-full py-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
                 >
                   <Layers className="w-4 h-4 text-amber-400" />
                   Voltar para Minha Carteira
+                </button>
+                <button
+                  onClick={onLogout}
+                  className="w-full py-3.5 rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Sair da conta
                 </button>
               </div>
             </motion.div>

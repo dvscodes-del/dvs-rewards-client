@@ -28,15 +28,15 @@ export const ClientCardView: React.FC<ClientCardViewProps> = ({
 
   const establishmentName = card?.establishmentName || "Clube do Burger";
   const rewardName = card?.rewardName || "1 burger artesanal";
-  const rewardDesc = card?.rewardDescription || `Complete ${totalStamps} carimbos e ganhe: ${rewardName}.`;
   const titular = card?.titularName || customerName;
+  const firstName = titular.trim().split(/\s+/)[0] || "Cliente";
 
   return (
     <div className="flex flex-1 flex-col justify-between space-y-4">
       {/* Top Header matching Print 5 */}
       <div className="flex items-center justify-between pt-1">
         <div>
-          <p className="text-xs text-zinc-400 font-medium">Olá, Ana</p>
+          <p className="text-xs text-zinc-400 font-medium">Olá, {firstName}</p>
           <h2 className="text-xl font-black text-white tracking-tight mt-0.5">
             Seu cartão digital
           </h2>

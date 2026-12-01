@@ -1,71 +1,71 @@
-import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth } from './lib/firebase';
+import React, { useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthPage } from './pages/AuthPage';
 import { WalletPage } from './pages/WalletPage';
-import { JoinProgramPage } from './pages/JoinProgramPage';
+import { ClientAccount, getCurrentClient, logoutClient } from './services/clientAuthService';
 
-const JoinProgramRouteWrapper = ({ user }: { user: User | null }) => {
-  const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
+const ProtectedWalletRoute: React.FC<{
+  client: ClientAccount | null;
+  onLogin: (c: ClientAccount) => void;
+  onLogout: () => void;
+}> = ({ client, onLogin, onLogout }) => {
+  const { slug } = useParams<{ slug?: string }>();
 
-  return (
-    <JoinProgramPage
-      slug={slug || 'clube-do-burger'}
-      user={user}
-      onJoin={() => navigate('/')}
-      onRequireAuth={() => navigate('/auth')}
-    />
-  );
+  if (!client) {
+    return <AuthPage onSuccess={onLogin} pendingRestaurantSlug={slug} />;
+  }
+
+  return <WalletPage client={client} onLogout={onLogout} />;
 };
 
 export function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [client, setClient] = useState<ClientAccount | null>(() => getCurrentClient());
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setLoading(false);
-    });
+  const handleLogin = (logged: ClientAccount) => {
+    setClient(logged);
+  };
 
-    return () => unsubscribe();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#080a09] flex flex-col items-center justify-center text-zinc-400 gap-3">
-        <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs font-semibold tracking-wider uppercase text-zinc-500">
-          Carregando DVS Wallet...
-        </span>
-      </div>
-    );
-  }
+  const handleLogout = () => {
+    logoutClient();
+    setClient(null);
+  };
 
   return (
     <BrowserRouter>
       <Routes>
-        {/* Main Client App: Direct access to the live screens matching the prints! */}
         <Route
           path="/"
-          element={<WalletPage />}
+          element={
+            <ProtectedWalletRoute
+              client={client}
+              onLogin={handleLogin}
+              onLogout={handleLogout}
+            />
+          }
         />
 
-        {/* Dedicated Auth Page if needed */}
         <Route
           path="/auth"
-          element={<AuthPage onSuccess={() => {}} />}
+          element={
+            client ? (
+              <Navigate to="/" replace />
+            ) : (
+              <AuthPage onSuccess={handleLogin} />
+            )
+          }
         />
 
-        {/* Join Program Onboarding Route (/p/:slug) */}
         <Route
           path="/p/:slug"
-          element={<WalletPage />}
+          element={
+            <ProtectedWalletRoute
+              client={client}
+              onLogin={handleLogin}
+              onLogout={handleLogout}
+            />
+          }
         />
 
-        {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

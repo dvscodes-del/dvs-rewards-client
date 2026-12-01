@@ -1,58 +1,34 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { loginWithEmail, registerWithEmail, loginAsGuest } from '../services/walletService';
-import { Sparkles, ArrowRight, ShieldCheck, Mail, Lock, User, AlertCircle, Smartphone } from 'lucide-react';
+import { Sparkles, ArrowRight, ShieldCheck, Lock, User, AlertCircle } from 'lucide-react';
+import { ClientAccount, loginClient, registerClient } from '../services/clientAuthService';
 
 interface AuthPageProps {
-  onSuccess: () => void;
+  onSuccess: (client: ClientAccount) => void;
+  pendingRestaurantSlug?: string;
 }
 
-export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
-  const navigate = useNavigate();
-  const [isSignUp, setIsSignUp] = useState(false);
+export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, pendingRestaurantSlug }) => {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleDirectAccess = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      await loginAsGuest();
-      onSuccess();
-      navigate('/');
-    } catch {
-      navigate('/');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) return;
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
-      if (isSignUp) {
-        await registerWithEmail(name, email, password);
-      } else {
-        await loginWithEmail(email, password);
-      }
-      onSuccess();
-      navigate('/');
+      const client =
+        mode === 'signup'
+          ? registerClient(name, password)
+          : loginClient(name, password);
+      onSuccess(client);
     } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'Erro de autenticação. Verifique os dados digitados.');
-    } finally {
-      setLoading(false);
+      setError(err?.message || 'Não foi possível continuar. Verifique os dados.');
     }
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#080a09] text-zinc-100 flex flex-col justify-between p-6 max-w-md mx-auto">
+    <div className="min-h-screen w-full bg-[#070809] text-zinc-100 flex flex-col justify-between p-6 max-w-md mx-auto">
       {/* Top Branding */}
       <div className="pt-8">
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-bold mb-6">
@@ -61,28 +37,49 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
         </div>
 
         <h1 className="text-3xl font-black text-white tracking-tight leading-tight">
-          Todos os seus cartões fidelidade no celular.
+          {mode === 'signup'
+            ? 'Crie sua conta em segundos.'
+            : 'Todos os seus cartões fidelidade no celular.'}
         </h1>
         <p className="text-sm text-zinc-400 mt-2">
-          Junte carimbos, acompanhe suas recompensas ao vivo e resgate prêmios nos seus restaurantes favoritos.
+          {pendingRestaurantSlug
+            ? 'Entre ou crie sua conta com seu nome e senha para abrir o cartão deste restaurante.'
+            : 'Sem e-mail e sem complicação: entre apenas com seu nome e sua senha.'}
         </p>
       </div>
 
-      {/* Access Box (Sem login Google) */}
-      <div className="my-8 space-y-4">
-        <button
-          onClick={handleDirectAccess}
-          disabled={loading}
-          className="w-full py-3.5 px-4 rounded-2xl bg-[#f59e0b] hover:bg-[#fbbf24] font-black text-sm text-zinc-950 flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-amber-500/20"
-        >
-          <Smartphone className="w-5 h-5" />
-          Abrir Minha Carteira Agora
-        </button>
-
-        <div className="flex items-center gap-3 text-xs text-zinc-500 my-4">
-          <div className="h-px flex-1 bg-zinc-800" />
-          <span>ou acesse com seu e-mail</span>
-          <div className="h-px flex-1 bg-zinc-800" />
+      {/* Simple Name + Password Box */}
+      <div className="my-8 space-y-5">
+        {/* Switcher Entrar / Criar conta */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#111215] border border-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signin');
+              setError(null);
+            }}
+            className={`py-2.5 rounded-xl text-xs font-black transition-all ${
+              mode === 'signin'
+                ? 'bg-[#f59e0b] text-zinc-950 shadow-md'
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            Entrar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signup');
+              setError(null);
+            }}
+            className={`py-2.5 rounded-xl text-xs font-black transition-all ${
+              mode === 'signup'
+                ? 'bg-[#f59e0b] text-zinc-950 shadow-md'
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            Criar conta
+          </button>
         </div>
 
         {error && (
@@ -92,71 +89,64 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
           </div>
         )}
 
-        <form onSubmit={handleEmailAuth} className="space-y-3">
-          {isSignUp && (
-            <div>
-              <label className="block text-xs font-semibold text-zinc-400 mb-1">Seu Nome</label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Ana Silva"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
-                />
-              </div>
-            </div>
-          )}
-
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-zinc-400 mb-1">E-mail</label>
+            <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
+              Seu nome
+            </label>
             <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input
-                type="email"
+                type="text"
                 required
-                placeholder="seu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
+                placeholder="Ex: Ana Silva"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="username"
+                className="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-[#111215] border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-400 mb-1">Senha</label>
+            <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
+              Sua senha
+            </label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input
                 type="password"
                 required
-                placeholder="Sua senha"
+                placeholder={mode === 'signup' ? 'Crie uma senha (mín. 4 dígitos)' : 'Digite sua senha'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                className="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-[#111215] border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition-colors"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            disabled={loading}
-            className="w-full py-3.5 px-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 font-bold text-sm text-white flex items-center justify-center gap-2 transition-all active:scale-[0.98] mt-2"
+            className="w-full py-4 px-4 rounded-full bg-[#f59e0b] hover:bg-[#fbbf24] font-black text-sm text-zinc-950 flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-[0_10px_30px_rgba(245,158,11,0.3)] mt-2"
           >
-            {loading ? 'Processando...' : isSignUp ? 'Criar Conta' : 'Entrar com E-mail'}
+            {mode === 'signup' ? 'Criar conta e entrar' : 'Entrar na minha carteira'}
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
-        <div className="text-center pt-2">
+        <div className="text-center pt-1">
           <button
             type="button"
-            onClick={() => setIsSignUp(!isSignUp)}
-            className="text-xs text-zinc-400 hover:text-white transition-colors"
+            onClick={() => {
+              setMode(mode === 'signup' ? 'signin' : 'signup');
+              setError(null);
+            }}
+            className="text-xs text-zinc-400 hover:text-amber-400 transition-colors"
           >
-            {isSignUp ? 'Já tem conta? Entrar' : 'Quer salvar na nuvem? Criar conta com e-mail'}
+            {mode === 'signup'
+              ? 'Já tem conta? Entrar com nome e senha'
+              : 'Ainda não tem conta? Crie grátis agora'}
           </button>
         </div>
       </div>
@@ -164,7 +154,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
       {/* Footer Info */}
       <div className="pt-4 pb-2 border-t border-zinc-800/60 flex items-center justify-center gap-2 text-xs text-zinc-500">
         <ShieldCheck className="w-4 h-4 text-emerald-500" />
-        <span>Seus carimbos salvos com segurança</span>
+        <span>Seus cartões e carimbos salvos na sua carteira</span>
       </div>
     </div>
   );
