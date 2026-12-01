@@ -22,9 +22,8 @@ import { ClientRewardView } from '../components/ClientRewardView';
 import { WalletListView } from '../components/WalletListView';
 import { QrCodeModal } from '../components/QrCodeModal';
 import { ScannerModal } from '../components/ScannerModal';
-import { ClientAccount } from '../services/clientAuthService';
+import { ClientAccount, syncClientCardsToAccount } from '../services/clientAuthService';
 import {
-  clientIdentifierToPhoneKey,
   enrollCustomerReal,
   fetchRealCardByToken,
   fetchRealPublicProgram,
@@ -73,8 +72,11 @@ export const WalletPage: React.FC<WalletPageProps> = ({ client, onLogout }) => {
     .map((p) => p.charAt(0).toUpperCase())
     .join('') || 'CL';
 
-  // Carteira real: começa vazia até o cliente escanear/entrar em um restaurante real
+  // Carteira real: carrega os cartões salvos na conta na nuvem ou no dispositivo
   const [cards, setCards] = useState<LoyaltyCard[]>(() => {
+    if (Array.isArray(client.cards) && client.cards.length > 0) {
+      return client.cards;
+    }
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
@@ -104,14 +106,15 @@ export const WalletPage: React.FC<WalletPageProps> = ({ client, onLogout }) => {
   const [manualSlugInput, setManualSlugInput] = useState('');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  // Salva lista real de cartões da conta no localStorage
+  // Salva lista real de cartões da conta no localStorage e na nuvem (Firestore)
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(cards));
     } catch {
       // ignore
     }
-  }, [cards, storageKey]);
+    void syncClientCardsToAccount(client, cards);
+  }, [cards, storageKey, client]);
 
   // Sincroniza dados reais (carimbos, recompensas) direto do Supabase
   const syncCardFromServer = useCallback(async (cardToSync: LoyaltyCard) => {
@@ -190,8 +193,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({ client, onLogout }) => {
     setJoining(true);
     setProgramError(null);
     try {
-      const phoneKey = clientIdentifierToPhoneKey(client.normalizedName, client.password);
-      const token = await enrollCustomerReal(incomingProgram.slug, client.name, phoneKey);
+      const token = await enrollCustomerReal(incomingProgram.slug, client.name, client.phone);
       const fresh = await fetchRealCardByToken(token);
 
       const newCard: LoyaltyCard = fresh
